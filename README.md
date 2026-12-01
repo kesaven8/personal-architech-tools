@@ -1,10 +1,10 @@
-# Architech
+# System Notebook
 
-Architech is a local toolkit for software architecture. Draw system diagrams, embed them in design notes, and track follow-up tasks from one dashboard.
+System Notebook is a local toolkit for software architecture. Draw system diagrams, embed them in design notes, and track follow-up tasks from one dashboard.
 
 [Quick start](#quick-start) · [Features](#features) · [Data and backups](#data-and-backups) · [Development](#development)
 
-![Architech diagram editor showing an example AWS image processing pipeline and the AWS component palette](docs/images/diagram-editor.png)
+![System Notebook diagram editor showing an example AWS image processing pipeline and the AWS component palette](docs/images/diagram-editor.png)
 
 ## Quick start
 
@@ -16,14 +16,14 @@ cd personal-architech-tools
 docker compose up --build
 ```
 
-Open [Architech on localhost:8080](http://localhost:8080) in Chrome or Edge.
+Open [System Notebook on localhost:8080](http://localhost:8080) in Chrome or Edge.
 
 The first build needs internet access to download dependencies, AWS icons, and Excalifont. After the image is built, use `docker compose up` to start it offline. Press **Ctrl+C** to stop it, or run `docker compose down` if you started it in the background.
 
 ## Features
 
 - **Diagrams** — Map systems with vendor-neutral shapes and AWS service icons. Group components inside boundaries, label connections, and export the full diagram as a 2× PNG or an editable Draw.io file.
-- **Workspace** — Write architecture decision records, design reviews, and runbooks from editable templates. Organize pages in folders, search saved notes, and add tables, highlighted code, Mermaid diagrams, or previews of saved Architech diagrams.
+- **Workspace** — Write architecture decision records, design reviews, and runbooks from editable templates. Organize pages in folders, search saved notes, and add tables, highlighted code, Mermaid diagrams, or previews of saved System Notebook diagrams.
 - **Today** — See unfinished tasks due today or overdue, then jump straight to the task in its original note. Windows users can enable a daily reminder.
 - **Dashboard** — Open Diagrams, Workspace, and Today, and save shortcuts to the web tools you use alongside them.
 
@@ -38,7 +38,7 @@ The first build needs internet access to download dependencies, AWS icons, and E
 
 ### Workspace
 
-![Architech Workspace design review with an embedded architecture diagram and a dated task](docs/images/workspace.png)
+![System Notebook Workspace design review with an embedded architecture diagram and a dated task](docs/images/workspace.png)
 
 - Open **New page** to choose a blank page or a template. Type `/` on an empty line to insert a block and use the arrow keys and **Enter** to select it.
 - Type `#` or `##` followed by a space to start a heading. **Shift+Enter** adds a line break within a paragraph. **Ctrl+Enter** on Windows or **⌘+Enter** on macOS continues below a block. In a table, **Enter** moves down or adds a row, and **Alt+Enter** adds a column.
@@ -59,7 +59,7 @@ To enable reminders, install the .NET 10 SDK and run these commands from the pro
 
 The reminder checks saved notes at **8:00 a.m. Mauritius time** each day, including weekends. If the PC is asleep or you are signed out, it checks again when you return that day. Docker and the browser can be closed. Windows notification settings control how alerts appear.
 
-The setup uses the Docker Compose data folder. For a local server outside Docker, pass `-DataPath` with your data folder. Rerun **Install** after moving that folder. Use `.\scripts\reminders.ps1 Remove` to remove the schedule. For delivery errors, check `%LOCALAPPDATA%\Architech\Reminders\reminders.log`.
+The setup uses the Docker Compose data folder. For a local server outside Docker, pass `-DataPath` with your data folder. Rerun **Install** to update an existing reminder helper or after moving the data folder. Use `.\scripts\reminders.ps1 Remove` to remove the schedule. The helper keeps its original install folder so reminder history carries over. For delivery errors, check `%LOCALAPPDATA%\Architech\Reminders\reminders.log`.
 
 ## Data and backups
 
@@ -71,7 +71,7 @@ To choose a different data folder for Docker Compose, create a `.env` file next 
 DIAGRAMS_PATH="C:/Architecture/Diagrams"
 ```
 
-To back up or move your work, wait for **Saved**, stop Architech, and copy the entire data folder so that pages and linked diagrams stay together. When moving the folder, update `DIAGRAMS_PATH` before restarting. If you downgrade, use a build that supports the block types in your notes. Older builds that predate Mermaid blocks cannot open pages containing them.
+To back up or move your work, wait for **Saved**, stop System Notebook, and copy the entire data folder so that pages and linked diagrams stay together. When moving the folder, update `DIAGRAMS_PATH` before restarting. If you downgrade, use a build that supports the block types in your notes. Older builds that predate Mermaid blocks cannot open pages containing them.
 
 If another tab saved a newer revision, use **Duplicate diagram** or **Keep edits as a new page** to preserve your current edits. If saving fails, use **Retry** while the edits are still open.
 
@@ -93,4 +93,4 @@ For hot reload, leave the server running and run `pnpm dev` in a second terminal
 
 AWS service icons come from the [AWS Architecture Center](https://aws.amazon.com/architecture/icons/).
 
-Architech uses the SIL Open Font License typefaces [Excalifont](https://github.com/excalidraw/excalidraw/tree/v0.18.0/packages/excalidraw/fonts/Excalifont) and [Inter](https://rsms.me/inter/).
+System Notebook uses the SIL Open Font License typefaces [Excalifont](https://github.com/excalidraw/excalidraw/tree/v0.18.0/packages/excalidraw/fonts/Excalifont) and [Inter](https://rsms.me/inter/).

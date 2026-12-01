@@ -20,7 +20,9 @@ export const pages = {
   list: (signal?: AbortSignal) => request<{ pages: PageSummary[]; folders: PageFolder[]; unreadable: number }>('/api/pages', 'GET', undefined, signal),
   get: (id: string, signal?: AbortSignal) => request<Page>(`/api/pages/${encodeURIComponent(id)}`, 'GET', undefined, signal),
   create: (content: PageContent & { folderId?: string | null }) => request<Page>('/api/pages', 'POST', content),
-  save: (page: Page, content: PageContent) => request<Page>(`/api/pages/${page.id}`, 'PUT', { title: content.title, blocks: content.blocks, revision: page.revision }),
+  save: (page: Page, content: PageContent) => request<Page>(`/api/pages/${page.id}`, 'PUT', {
+    title: content.title, blocks: content.blocks, walkthrough: content.walkthrough, revision: page.revision,
+  }),
   remove: (page: PageSummary) => request<void>(`/api/pages/${page.id}`, 'DELETE', { revision: page.revision }),
   organize: (page: PageSummary, placement: PagePlacement) => request<Page>(`/api/pages/${page.id}/placement`, 'PUT', { ...placement, revision: page.revision }),
 };

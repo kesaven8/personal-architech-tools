@@ -116,7 +116,7 @@ export function WorkspacePrint({ id }: { id: string }) {
   const ready = Boolean(page && fontsReady && page.blocks.every(block =>
     (block.type !== 'diagram' && block.type !== 'mermaid') || resolved.has(block.id)));
 
-  return <div className="architech-shell print-shell">
+  return <div className="system-notebook-shell print-shell">
     <header className="topbar print-toolbar">
       <a className="toolbar-button" href={pageUrl(id)}>Back to page</a><Brand section="Architecture review" />
       <button className="primary" disabled={!ready} onClick={() => window.print()}><Printer size={16} /> Print / Save as PDF</button>

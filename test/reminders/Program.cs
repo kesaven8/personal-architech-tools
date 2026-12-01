@@ -1,9 +1,9 @@
 using System.Globalization;
 using System.Text.Json;
-using Architech;
+using SystemNotebook;
 
 using var fixture = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "task-deadlines.json")));
-var data = Directory.CreateTempSubdirectory("architech-reminder-checks-");
+var data = Directory.CreateTempSubdirectory("system-notebook-reminder-checks-");
 try
 {
     var state = Directory.CreateDirectory(Path.Combine(data.FullName, "state")).FullName;

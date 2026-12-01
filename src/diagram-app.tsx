@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { AlertTriangle, Check, ChevronDown, Copy, Download, FilePlus2, FolderOpen, HardDrive, Layers3, Link2, LoaderCircle, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { AppearanceSelect } from './appearance';
 import { exportDrawio } from './drawio-export';
 import { Editor } from './editor';
 import { PngExport } from './export';
 import { api, type Content, type Diagram, type DiagramSummary, type IconAsset } from './model';
-import { Brand, Dialog, followLink, HomeLink } from './navigation';
+import { appName, Brand, Dialog, followLink, HomeLink } from './navigation';
 import { useDiagramSession } from './session';
 import { DiagramBacklinks } from './workspace-discovery';
 
@@ -29,7 +30,7 @@ export function DiagramApp({ initialId }: { initialId?: string }) {
   const { session, status, load, edit, flush, current } = useDiagramSession(onSaved);
 
   useEffect(() => {
-    document.title = session ? `${session.document.title} · Architech` : 'Diagrams · Architech';
+    document.title = session ? `${session.document.title} · ${appName}` : `Diagrams · ${appName}`;
   }, [session?.document.title]);
 
   function select(diagram: Diagram | null) {
@@ -161,7 +162,7 @@ export function DiagramApp({ initialId }: { initialId?: string }) {
       <Brand section="Diagrams" />
       <span className="top-divider" />
       <div className="menu-anchor library-anchor">
-        <button className="toolbar-button library-button" onClick={() => setMenu(menu === 'library' ? null : 'library')} aria-expanded={menu === 'library'}>
+        <button className="toolbar-button library-button" aria-label="Diagrams" onClick={() => setMenu(menu === 'library' ? null : 'library')} aria-expanded={menu === 'library'}>
           <FolderOpen size={17} /><span>Diagrams</span><ChevronDown size={14} />
         </button>
         {menu === 'library' && <div className="menu library-menu">
@@ -200,7 +201,8 @@ export function DiagramApp({ initialId }: { initialId?: string }) {
           </section>}
         </div>}
         <div className="menu-anchor">
-          <button className="primary" disabled={!session?.content.nodes.length || Boolean(job)} onClick={() => setMenu(menu === 'export' ? null : 'export')} aria-expanded={menu === 'export'}>
+          <button className="primary diagram-export-button" aria-label={job ? 'Exporting' : 'Export'}
+            disabled={!session?.content.nodes.length || Boolean(job)} onClick={() => setMenu(menu === 'export' ? null : 'export')} aria-expanded={menu === 'export'}>
             {job ? <LoaderCircle size={17} className="spinner" /> : <Download size={17} />} <span>{job ? 'Exporting' : 'Export'}</span><ChevronDown size={14} />
           </button>
           {menu === 'export' && <div className="menu export-menu"><div className="menu-label">PNG background</div>
@@ -214,6 +216,7 @@ export function DiagramApp({ initialId }: { initialId?: string }) {
             </div>
           </div>}
         </div>
+        <AppearanceSelect />
       </div>
     </header>
     {status.phase === 'failed' && <div className="notice" role="alert"><AlertTriangle size={16} /><span>{status.message}</span></div>}

@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, type MouseEvent, type ReactNode } from 'react';
 import { Home, Layers3, X } from 'lucide-react';
 
+export const appName = 'System Notebook';
+
 export type LinkHandler = (event: MouseEvent<HTMLAnchorElement>) => void;
 
 export function followLink(event: MouseEvent<HTMLAnchorElement>, leave: (href: string) => Promise<void>) {
@@ -17,7 +19,7 @@ export function HomeLink({ onClick }: { onClick?: LinkHandler }) {
 
 export function Brand({ section }: { section?: string }) {
   return <div className="brand"><span className="brand-icon"><Layers3 size={21} strokeWidth={2.15} /></span>
-    <span>Architech {section && <strong>{section}</strong>}</span>
+    <span>{appName} {section && <strong>{section}</strong>}</span>
   </div>;
 }
 

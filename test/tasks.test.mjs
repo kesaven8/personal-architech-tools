@@ -18,7 +18,7 @@ test('filters task deadlines across the Mauritius date boundary', () => {
 });
 
 test('serves saved due tasks and respects page revisions and legacy pages', async t => {
-  const directory = await mkdtemp(join(tmpdir(), 'architech-tasks-'));
+  const directory = await mkdtemp(join(tmpdir(), 'system-notebook-tasks-'));
   const app = await createApp({ directory });
   t.after(async () => { await app.close(); await rm(directory, { recursive: true }); });
   t.mock.timers.enable({ apis: ['Date'], now: new Date(fixture.checks[1].instant) });

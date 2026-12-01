@@ -9,6 +9,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path $PSScriptRoot -Parent
 $userSid = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+# Keep the installed Windows identity and state directory for existing reminders.
 $taskName = "Architech Reminders ($userSid)"
 $installDir = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Architech\Reminders'
 $executable = Join-Path $installDir 'Architech.Reminders.exe'
@@ -19,12 +20,12 @@ switch ($Action) {
         if (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue) {
             Unregister-ScheduledTask -TaskName $taskName -Confirm:$false
         }
-        Write-Output 'Architech reminders are disabled for this Windows account.'
+        Write-Output 'System Notebook reminders are disabled for this Windows account.'
         return
     }
     'Test' {
         if (!(Test-Path -LiteralPath $executable -PathType Leaf)) {
-            throw 'Install Architech reminders before sending a test notification.'
+            throw 'Install System Notebook reminders before sending a test notification.'
         }
         $process = Start-Process -FilePath $executable -ArgumentList '--test' -WindowStyle Hidden -Wait -PassThru
         if ($process.ExitCode -ne 0) { throw "The test notification failed. See $log." }
@@ -39,18 +40,18 @@ if (!$DataPath) {
     $mount = ($config | ConvertFrom-Json).services.diagrams.volumes |
         Where-Object { $_.type -eq 'bind' -and $_.target -eq '/data' }
     $DataPath = $mount.source
-    if (!$DataPath) { throw 'Could not find the Architech data mount. Specify -DataPath to set it directly.' }
+    if (!$DataPath) { throw 'Could not find the System Notebook data mount. Specify -DataPath to set it directly.' }
 }
 $DataPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($DataPath)
 
 $runtime = switch ([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()) {
     'X64' { 'win-x64' }
     'Arm64' { 'win-arm64' }
-    default { throw 'Architech reminders require an x64 or Arm64 version of Windows.' }
+    default { throw 'System Notebook reminders require an x64 or Arm64 version of Windows.' }
 }
 
-& dotnet publish (Join-Path $PSScriptRoot 'reminders\Architech.Reminders.csproj') -c Release -r $runtime --self-contained -o $installDir
-if ($LASTEXITCODE -ne 0) { throw 'Could not build the Architech reminder helper. Check the .NET SDK and NuGet output above.' }
+& dotnet publish (Join-Path $PSScriptRoot 'reminders\SystemNotebook.Reminders.csproj') -c Release -r $runtime --self-contained -o $installDir
+if ($LASTEXITCODE -ne 0) { throw 'Could not build the System Notebook reminder helper. Check the .NET SDK and NuGet output above.' }
 
 # 04:00 UTC is 08:00 in Mauritius. Repeating indefinitely lets Windows catch up after a missed start.
 $start = [DateTime]::UtcNow.ToString('yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture) + 'T04:00:00+00:00'
@@ -59,7 +60,7 @@ $quotedPath = $DataPath -replace '(\\+)$', '$1$1'
 $xmlArguments = [System.Security.SecurityElement]::Escape('--daily "' + $quotedPath + '"')
 $definition = @"
 <Task version="1.3" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
-  <RegistrationInfo><Description>Shows today's Architech tasks every morning in Mauritius.</Description></RegistrationInfo>
+  <RegistrationInfo><Description>Shows today's System Notebook tasks every morning in Mauritius.</Description></RegistrationInfo>
   <Triggers>
     <TimeTrigger>
       <Repetition><Interval>PT15M</Interval></Repetition>
@@ -83,4 +84,4 @@ $definition = @"
 "@
 
 Register-ScheduledTask -TaskName $taskName -Xml $definition -Force | Out-Null
-Write-Output "Architech reminders are scheduled daily at 8:00 a.m. Mauritius time. Data folder: $DataPath"
+Write-Output "System Notebook reminders are scheduled daily at 8:00 a.m. Mauritius time. Data folder: $DataPath"

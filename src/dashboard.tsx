@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { ArrowRight, CalendarDays, ExternalLink, Globe, Network, NotebookPen, Pencil, Plus, Trash2 } from 'lucide-react';
+import { AppearanceSelect } from './appearance';
 import { ApiError, request } from './model';
 import { Brand, Dialog } from './navigation';
 import { todayUrl, type Shortcut, type Shortcuts } from './workspace-model';
@@ -70,8 +71,8 @@ export function Dashboard() {
   }
 
   const selected = dialog?.action === 'edit' || dialog?.action === 'remove' ? dialog.item : undefined;
-  return <div className="architech-shell">
-    <header className="topbar"><Brand /></header>
+  return <div className="system-notebook-shell">
+    <header className="topbar"><Brand /><AppearanceSelect /></header>
     <main className="dashboard">
       <h1>Architecture tools</h1>
       <div className="tool-grid">

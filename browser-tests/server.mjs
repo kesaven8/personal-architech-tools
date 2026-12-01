@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { createApp } from '../server/app.mjs';
 
-const directory = await mkdtemp(join(tmpdir(), 'architech-browser-'));
+const directory = await mkdtemp(join(tmpdir(), 'system-notebook-browser-'));
 const app = await createApp({ directory, staticRoot: resolve('dist') });
 async function shutdown() {
   await app.close();

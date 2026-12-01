@@ -5,7 +5,7 @@ import { awsIconSource, DiagramTextColorContext, edgeTypes, LabelEditContext, ma
 import { basicShapeGroups, basicShapes, hexColorPattern } from '../shared/diagram.mjs';
 import { absolutePosition, awsBoundaries, grid, isBoundary, removeElements, reparent, type Component, type Content, type IconAsset, type PaletteItem, type Side, type TextSize } from './model';
 
-const paletteTransfer = 'application/x-architech-shape';
+const paletteTransfer = 'application/x-system-notebook-shape';
 const emptySelection = { nodes: new Set<string>(), edges: new Set<string>() };
 const flowElementSelector = '.react-flow__node[data-id], .react-flow__edge[data-id]';
 

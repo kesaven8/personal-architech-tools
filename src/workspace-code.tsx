@@ -18,12 +18,12 @@ const languageNames: Record<string, string> = {
 };
 const maxLength = 200000;
 const codeColors = HighlightStyle.define([
-  { tag: [tags.keyword, tags.operator], color: '#754293' },
-  { tag: [tags.string, tags.regexp, tags.escape], color: '#2f6a39' },
-  { tag: [tags.number, tags.bool, tags.null, tags.literal], color: '#945020' },
-  { tag: [tags.typeName, tags.namespace, tags.className, tags.labelName], color: '#80641d' },
-  { tag: [tags.propertyName, tags.definition(tags.variableName), tags.function(tags.variableName)], color: '#166589' },
-  { tag: [tags.comment, tags.meta], color: '#53696f' },
+  { tag: [tags.keyword, tags.operator], color: 'var(--syntax-keyword, #754293)' },
+  { tag: [tags.string, tags.regexp, tags.escape], color: 'var(--syntax-string, #2f6a39)' },
+  { tag: [tags.number, tags.bool, tags.null, tags.literal], color: 'var(--syntax-number, #945020)' },
+  { tag: [tags.typeName, tags.namespace, tags.className, tags.labelName], color: 'var(--syntax-type, #80641d)' },
+  { tag: [tags.propertyName, tags.definition(tags.variableName), tags.function(tags.variableName)], color: 'var(--syntax-definition, #166589)' },
+  { tag: [tags.comment, tags.meta], color: 'var(--syntax-comment, #53696f)' },
   { tag: tags.link, textDecoration: 'underline' },
   { tag: tags.strong, fontWeight: 'bold' },
 ]);

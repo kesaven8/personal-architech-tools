@@ -32,6 +32,7 @@ export const pageId = id;
 export const maxPageBlocks = 200;
 export const pageContent = z.object({
   title,
+  walkthrough: z.object({ sourceId: id, snippetId: id }).optional(),
   blocks: z.array(blockSchema).max(maxPageBlocks).refine(blocks => new Set(blocks.map(block => block.id)).size === blocks.length, {
     message: 'Block IDs must be unique.',
   }),

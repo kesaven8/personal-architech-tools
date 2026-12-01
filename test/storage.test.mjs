@@ -9,7 +9,7 @@ import { blankDiagram } from '../shared/diagram.mjs';
 const shape = (id, kind, parentId) => ({ id, kind, parentId, label: id, size: 'medium', width: 160, height: 80, position: { x: 0, y: 0 } });
 
 test('stores, lists, duplicates, reopens, and deletes diagrams', async t => {
-  const directory = await mkdtemp(join(tmpdir(), 'architech-storage-'));
+  const directory = await mkdtemp(join(tmpdir(), 'system-notebook-storage-'));
   let app = await createApp({ directory });
   t.after(async () => { await app.close(); await rm(directory, { recursive: true }); });
 
@@ -59,7 +59,7 @@ test('stores, lists, duplicates, reopens, and deletes diagrams', async t => {
 });
 
 test('rejects bad graph data and concurrent stale writes without replacing the saved diagram', async t => {
-  const directory = await mkdtemp(join(tmpdir(), 'architech-concurrency-'));
+  const directory = await mkdtemp(join(tmpdir(), 'system-notebook-concurrency-'));
   const app = await createApp({ directory });
   t.after(async () => { await app.close(); await rm(directory, { recursive: true }); });
 

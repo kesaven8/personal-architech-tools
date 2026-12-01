@@ -4,8 +4,19 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#ffffff" />
+    <script>
+      (() => {
+        let preference;
+        try { preference = localStorage.getItem('system-notebook.appearance'); } catch { /* Storage can be unavailable. */ }
+        const theme = preference === 'light' || preference === 'dark' ? preference
+          : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.style.colorScheme = theme;
+        document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#111b20' : '#ffffff';
+      })();
+    </script>
     <meta name="description" content="A local workspace for architecture tools, notes, and diagrams." />
-    <title>Architech</title>
+    <title>System Notebook</title>
     <link rel="stylesheet" href="/generated/fonts/excalifont.css" />
   </head>
   <body>

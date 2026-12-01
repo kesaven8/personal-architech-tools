@@ -4,13 +4,14 @@ import {
   FileText, Folder, FolderPlus, Library, LoaderCircle, Pencil, Plus, Printer, Search, Trash2,
 } from 'lucide-react';
 import { ApiError, api, type DiagramSummary } from './model';
-import { Brand, Dialog, followLink, HomeLink, type LinkHandler } from './navigation';
+import { AppearanceSelect } from './appearance';
+import { appName, Brand, Dialog, followLink, HomeLink, type LinkHandler } from './navigation';
 import { useDocumentSession } from './session';
 import { blockTypes, createBlock, EditorBlock, type BlockChoice } from './workspace-blocks';
 import { WorkspaceToday } from './workspace-today';
 import { PageSearch, UnreadablePages } from './workspace-discovery';
 import {
-  pageFolders, pages, pageUrl, todayUrl, type Block, type Page, type PageContent, type PageFolder, type PagePlacement, type PageSummary,
+  pageFolders, pages, pageUrl, taskUrl, todayUrl, type Block, type Page, type PageContent, type PageFolder, type PagePlacement, type PageSummary,
 } from './workspace-model';
 import { maxPageBlocks } from '../shared/workspace.mjs';
 
@@ -65,12 +66,41 @@ const dialogTitles = {
   folder: 'New folder', organize: 'Organize page',
 };
 
-const pageTemplates = [
-  { name: 'Blank', headings: [] },
-  { name: 'Architecture Decision Record', headings: ['Context', 'Options considered', 'Decision', 'Consequences'] },
-  { name: 'Design review', headings: ['Goals', 'Proposed design', 'Risks', 'Open questions', 'Follow-ups'] },
-  { name: 'Runbook', headings: ['Symptoms', 'Diagnosis', 'Recovery', 'Verification', 'Escalation'] },
+type TemplateSection = string | { heading: string; block: 'code' };
+const walkthroughName = 'Code walkthrough';
+const walkthroughHeadings = ['What it does', 'How it works', 'Questions to verify'];
+
+const pageTemplates: { name: string; sections: TemplateSection[] }[] = [
+  { name: 'Blank', sections: [] },
+  { name: 'Architecture Decision Record', sections: ['Context', 'Options considered', 'Decision', 'Consequences'] },
+  { name: 'Design review', sections: ['Goals', 'Proposed design', 'Risks', 'Open questions', 'Follow-ups'] },
+  { name: 'Runbook', sections: ['Symptoms', 'Diagnosis', 'Recovery', 'Verification', 'Escalation'] },
+  { name: walkthroughName, sections: [
+    'Source', { heading: 'Code snippet', block: 'code' }, ...walkthroughHeadings,
+  ] },
 ];
+
+function originalWalkthrough(blocks: Block[]): PageContent['walkthrough'] {
+  const [sourceHeading, source, snippetHeading, snippet] = blocks;
+  if (sourceHeading?.type !== 'heading' || sourceHeading.level !== 2 || sourceHeading.text !== 'Source' ||
+    source?.type !== 'paragraph' || snippetHeading?.type !== 'heading' || snippetHeading.level !== 2 ||
+    snippetHeading.text !== 'Code snippet' || snippet?.type !== 'code') return;
+
+  let nextHeading = 0;
+  for (const block of blocks.slice(4)) {
+    if (block.type === 'heading' && block.level === 2 && block.text === walkthroughHeadings[nextHeading]) nextHeading++;
+  }
+  if (nextHeading === walkthroughHeadings.length) return { sourceId: source.id, snippetId: snippet.id };
+}
+
+function focusPageBlock(id: string, align: ScrollLogicalPosition) {
+  const block = document.getElementById(`block-${id}`);
+  if (!block) return false;
+  const input = block.querySelector<HTMLElement>('[data-block-input]') ?? block.querySelector<HTMLElement>('input, textarea, a, .cm-content');
+  input?.focus({ preventScroll: true });
+  block.scrollIntoView({ block: align });
+  return true;
+}
 
 export function Workspace({ initialId }: { initialId?: string }) {
   const showToday = !initialId && new URLSearchParams(window.location.search).get('view') === 'today';
@@ -97,6 +127,8 @@ export function Workspace({ initialId }: { initialId?: string }) {
   const pagesButton = useRef<HTMLButtonElement>(null);
   const pagesPanel = useRef<HTMLElement>(null);
   const pageEditor = useRef<HTMLFieldSetElement>(null);
+  const backToCodeButton = useRef<HTMLButtonElement>(null);
+  const [notesScroll, setNotesScroll] = useState<number>();
   const [focusBlock, setFocusBlock] = useState<{ id: string; start?: number }>();
   const [trailingId, setTrailingId] = useState(() => crypto.randomUUID());
   const onSaved = useCallback(({ id, title, updatedAt, revision, folderId, archived }: Page) => {
@@ -135,7 +167,7 @@ export function Workspace({ initialId }: { initialId?: string }) {
   }, [initialId, pageAttempt]);
 
   useEffect(() => {
-    document.title = `${session?.document.title ?? (showToday ? 'Today' : 'Workspace')} · Architech`;
+    document.title = `${session?.document.title ?? (showToday ? 'Today' : 'Workspace')} · ${appName}`;
   }, [session?.document.title, showToday]);
 
   useEffect(() => {
@@ -151,14 +183,8 @@ export function Workspace({ initialId }: { initialId?: string }) {
   useEffect(() => {
     if (!session) return;
     function focusLinkedBlock() {
-      const blockId = window.location.hash.slice(1);
-      const linkedBlock = blockId.startsWith('block-') ? document.getElementById(blockId) : null;
-      if (!linkedBlock) return false;
-      const linkedInput = linkedBlock.querySelector<HTMLElement>('[data-block-input]') ??
-        linkedBlock.querySelector<HTMLElement>('input, textarea, a, .cm-content');
-      linkedInput?.focus({ preventScroll: true });
-      linkedBlock.scrollIntoView({ block: 'center' });
-      return true;
+      const hash = window.location.hash;
+      return hash.startsWith('#block-') && focusPageBlock(hash.slice('#block-'.length), 'center');
     }
     if (!focusLinkedBlock() && document.activeElement === document.body) {
       const last = Array.from(pageEditor.current?.querySelectorAll<HTMLTextAreaElement>('.paragraph-editor textarea') ?? []).at(-1);
@@ -258,11 +284,14 @@ export function Workspace({ initialId }: { initialId?: string }) {
       if (action === 'create') {
         if (!(await flush())) throw new Error('Resolve the current page’s save error first.');
         const template = pageTemplates.find(item => item.name === form.get('template'));
-        const blocks: Block[] = template?.headings.flatMap(text => [
-          { id: crypto.randomUUID(), type: 'heading' as const, level: 2 as const, text }, createBlock('paragraph'),
-        ]) ?? [];
-        const page = await pages.create({ title, blocks, folderId });
-        window.location.assign(pageUrl(page.id));
+        const blocks = template?.sections.flatMap<Block>(section => {
+          const text = typeof section === 'string' ? section : section.heading;
+          const bodyType = typeof section === 'string' ? 'paragraph' : section.block;
+          return [{ id: crypto.randomUUID(), type: 'heading', level: 2, text }, createBlock(bodyType)];
+        }) ?? [];
+        const walkthrough = template?.name === walkthroughName ? originalWalkthrough(blocks) : undefined;
+        const page = await pages.create({ title, blocks, folderId, walkthrough });
+        window.location.assign(walkthrough ? taskUrl(page.id, walkthrough.sourceId) : pageUrl(page.id));
       } else if (action === 'folder') {
         const folder = await pageFolders.create(title);
         setFolders(previous => [...previous, folder]);
@@ -419,6 +448,39 @@ export function Workspace({ initialId }: { initialId?: string }) {
   const lastBlock = savedBlocks.at(-1);
   const hasTrailing = savedBlocks.length < maxPageBlocks && (lastBlock?.type !== 'paragraph' || lastBlock.text !== '');
   const editableBlocks = hasTrailing ? [...savedBlocks, createBlock('paragraph', trailingId)] : savedBlocks;
+  const walkthrough = session?.content.walkthrough;
+  const sourceIndex = walkthrough ? savedBlocks.findIndex(block => block.id === walkthrough.sourceId && block.type === 'paragraph') : -1;
+  const snippetIndex = walkthrough ? savedBlocks.findIndex(block => block.id === walkthrough.snippetId && block.type === 'code') : -1;
+  const useWalkthroughLayout = sourceIndex >= 0 && snippetIndex > sourceIndex;
+  const upgrade = walkthrough ? undefined : originalWalkthrough(savedBlocks);
+
+  function applyWalkthroughLayout() {
+    const active = current();
+    if (!active || !upgrade) return;
+    edit({ ...active.content, walkthrough: upgrade });
+    setFocusBlock({ id: upgrade.sourceId });
+  }
+
+  function renderBlock(block: Block, index: number) {
+    return <EditorBlock key={block.id} block={block} index={index} count={savedBlocks.length}
+      draft={block.id === trailingId} autoFocus={savedBlocks.length === 0} disabled={busy} onEdit={updateBlock}
+      onMove={direction => moveBlock(block.id, direction)} onRemove={() => changeBlocks(blocks => blocks.filter(item => item.id !== block.id))}
+      onSplit={(start, end) => splitBlock(block.id, start, end)}
+      onConvert={(choice, language) => addBlock(choice, block.id, language)} onContinue={() => continueAfter(block.id)}
+      onNavigate={navigate} onReplace={() => setPicker({ replace: block.id })}
+      onGoToCode={useWalkthroughLayout && walkthrough && index === sourceIndex
+        ? () => focusPageBlock(walkthrough.snippetId, 'nearest') : undefined} />;
+  }
+
+  const addBlockControl = <div className="add-block" onKeyDown={event => {
+    if (event.key === 'Escape' && adding) { setAdding(false); addButton.current?.focus(); }
+  }}>
+    <button ref={addButton} className="toolbar-button" disabled={savedBlocks.length >= maxPageBlocks}
+      aria-expanded={adding} onClick={() => setAdding(value => !value)}><Plus size={17} /> Add block</button>
+    {adding && <div className="block-choices" role="group" aria-label="Block types">
+      {blockTypes.map(([type, label]) => <button className="menu-option" key={type} onClick={() => addBlock(type)}>{label}</button>)}
+    </div>}
+  </div>;
 
   function renderPage(page: PageSummary) {
     return <div className="page-row" key={page.id}>
@@ -430,7 +492,7 @@ export function Workspace({ initialId }: { initialId?: string }) {
     </div>;
   }
 
-  return <div className="architech-shell workspace-shell">
+  return <div className="system-notebook-shell workspace-shell">
     <header className="topbar workspace-topbar">
       <HomeLink onClick={navigate} /><Brand section="Workspace" />
       <a className="toolbar-button workspace-today-link" href={todayUrl} onClick={navigate} aria-label="Today" title="Today"
@@ -451,6 +513,7 @@ export function Workspace({ initialId }: { initialId?: string }) {
             onClick={() => show('delete', session.document)}><Trash2 size={16} /></button>
         </div>
       </>}
+      <AppearanceSelect />
     </header>
     <div className={`notebook-layout${session ? ' is-document' : ''}`}>
       {(!session || pagesOpen) && <aside ref={pagesPanel} id="workspace-pages" className="page-sidebar" aria-labelledby="pages-heading"
@@ -514,7 +577,7 @@ export function Workspace({ initialId }: { initialId?: string }) {
           </nav> : <p className="panel-hint">{archiveView ? 'Archive is empty.' : 'No saved pages yet.'}</p>}
       </aside>}
       {session && <div className="page-masthead" aria-hidden="true" />}
-      <main className="notebook-main">
+      <main className={`notebook-main${useWalkthroughLayout ? ' walkthrough-main' : ''}`}>
         {!dialog && error && <p className="form-error" role="alert">{error}</p>}
         {status.phase === 'failed' && <div className="save-error">
           <p role="alert">{status.message}</p>
@@ -530,23 +593,37 @@ export function Workspace({ initialId }: { initialId?: string }) {
             <h1>{session.content.title}</h1>
             {currentArchived && <span className="page-archived"><Archive size={16} /> Archived</span>}
           </div>
+          {upgrade && <button type="button" className="secondary walkthrough-upgrade" disabled={busy}
+            onClick={applyWalkthroughLayout}>Use walkthrough layout</button>}
           <fieldset ref={pageEditor} className="page-editor" disabled={busy} key={session.token}>
             <legend className="visually-hidden">Page blocks</legend>
-            {editableBlocks.map((block, index) => <EditorBlock key={block.id} block={block} index={index} count={savedBlocks.length}
-              draft={block.id === trailingId} autoFocus={savedBlocks.length === 0} disabled={busy} onEdit={updateBlock}
-              onMove={direction => moveBlock(block.id, direction)} onRemove={() => changeBlocks(blocks => blocks.filter(item => item.id !== block.id))}
-              onSplit={(start, end) => splitBlock(block.id, start, end)}
-              onConvert={(choice, language) => addBlock(choice, block.id, language)} onContinue={() => continueAfter(block.id)}
-              onNavigate={navigate} onReplace={() => setPicker({ replace: block.id })} />)}
-            <div className="add-block" onKeyDown={event => {
-              if (event.key === 'Escape' && adding) { setAdding(false); addButton.current?.focus(); }
-            }}>
-              <button ref={addButton} className="toolbar-button" disabled={savedBlocks.length >= maxPageBlocks}
-                aria-expanded={adding} onClick={() => setAdding(value => !value)}><Plus size={17} /> Add block</button>
-              {adding && <div className="block-choices" role="group" aria-label="Block types">
-                {blockTypes.map(([type, label]) => <button className="menu-option" key={type} onClick={() => addBlock(type)}>{label}</button>)}
-              </div>}
-            </div>
+            {useWalkthroughLayout && walkthrough ? <div className="walkthrough-layout">
+              <div className="walkthrough-reference">
+                {editableBlocks.slice(0, snippetIndex).map(renderBlock)}
+                <div className="walkthrough-snippet" key={walkthrough.snippetId}>
+                  {renderBlock(editableBlocks[snippetIndex], snippetIndex)}
+                  {notesScroll !== undefined && <button type="button" className="toolbar-button walkthrough-mobile-jump"
+                    onClick={() => {
+                      const previousScroll = notesScroll;
+                      setNotesScroll(undefined);
+                      requestAnimationFrame(() => {
+                        window.scrollTo({ top: previousScroll, behavior: 'instant' });
+                        backToCodeButton.current?.focus({ preventScroll: true });
+                      });
+                    }}>Return to notes</button>}
+                </div>
+              </div>
+              <div className="walkthrough-notes">
+                <div className="walkthrough-notes-nav walkthrough-mobile-jump">
+                  <button type="button" ref={backToCodeButton} className="toolbar-button" onClick={() => {
+                    setNotesScroll(window.scrollY);
+                    focusPageBlock(walkthrough.snippetId, 'nearest');
+                  }}>Back to code</button>
+                </div>
+                {editableBlocks.slice(snippetIndex + 1).map((block, index) => renderBlock(block, snippetIndex + 1 + index))}
+                {addBlockControl}
+              </div>
+            </div> : <>{editableBlocks.map(renderBlock)}{addBlockControl}</>}
           </fieldset>
         </article> : showToday ? <WorkspaceToday onNavigate={navigate} /> : <div className="notebook-empty">
           <FileText size={30} strokeWidth={1.5} aria-hidden="true" />

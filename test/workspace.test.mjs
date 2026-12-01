@@ -7,7 +7,7 @@ import test from 'node:test';
 import { createApp } from '../server/app.mjs';
 
 test('searches saved blocks and tracks backlinks through archive, edits, and deletion', async t => {
-  const directory = await mkdtemp(join(tmpdir(), 'architech-discovery-'));
+  const directory = await mkdtemp(join(tmpdir(), 'system-notebook-discovery-'));
   const app = await createApp({ directory });
   t.after(async () => { await app.close(); await rm(directory, { recursive: true }); });
   async function send(method, url, payload, status) {
@@ -49,7 +49,7 @@ test('searches saved blocks and tracks backlinks through archive, edits, and del
 });
 
 test('keeps workspace data on disk alongside diagrams and guards page revisions', async t => {
-  const directory = await mkdtemp(join(tmpdir(), 'architech-workspace-'));
+  const directory = await mkdtemp(join(tmpdir(), 'system-notebook-workspace-'));
   let app = await createApp({ directory });
   t.after(async () => { await app.close(); await rm(directory, { recursive: true }); });
   assert.deepEqual((await app.inject('/api/pages')).json(), { pages: [], unreadable: 0, folders: [] });
@@ -94,7 +94,7 @@ test('keeps workspace data on disk alongside diagrams and guards page revisions'
 });
 
 test('groups legacy pages into folders and preserves page archive status when a folder is restored', async t => {
-  const directory = await mkdtemp(join(tmpdir(), 'architech-organization-'));
+  const directory = await mkdtemp(join(tmpdir(), 'system-notebook-organization-'));
   let app = await createApp({ directory });
   t.after(async () => { await app.close(); await rm(directory, { recursive: true }); });
   const id = randomUUID();

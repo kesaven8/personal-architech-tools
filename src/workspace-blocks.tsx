@@ -185,13 +185,15 @@ type BlockProps = {
   onSplit: (start: number, end: number) => void;
   onConvert: (choice: BlockChoice, language?: string) => void;
   onContinue: () => void;
+  onGoToCode?: () => void;
 };
 
 type Paragraph = Extract<Block, { type: 'paragraph' }>;
 
-function ParagraphEditor({ block, draft, autoFocus, onEdit, onSplit, onConvert }: {
+function ParagraphEditor({ block, draft, autoFocus, onEdit, onSplit, onConvert, onGoToCode }: {
   block: Paragraph; draft?: boolean; autoFocus?: boolean; onEdit: (block: Block) => void;
   onSplit: BlockProps['onSplit']; onConvert: BlockProps['onConvert'];
+  onGoToCode?: BlockProps['onGoToCode'];
 }) {
   const [commands, setCommands] = useState(false);
   const [selected, setSelected] = useState(0);
@@ -229,11 +231,12 @@ function ParagraphEditor({ block, draft, autoFocus, onEdit, onSplit, onConvert }
     }
   }
 
-  return <div className="paragraph-editor" onBlur={event => {
+  return <div className={`paragraph-editor${onGoToCode ? ' walkthrough-source' : ''}`} onBlur={event => {
     if (!event.currentTarget.contains(event.relatedTarget)) setCommands(false);
   }}>
-    <textarea data-block-input className="text-block" aria-label={draft ? 'Write a paragraph' : 'Text block'} rows={1}
-      value={block.text} autoFocus={autoFocus} placeholder="Type / for blocks" maxLength={200000}
+    <textarea data-block-input className="text-block" aria-label={onGoToCode ? 'Source' : draft ? 'Write a paragraph' : 'Text block'} rows={1}
+      value={block.text} autoFocus={autoFocus} maxLength={200000}
+      placeholder={onGoToCode ? 'server/workspace.mjs:118–145 or a repository link' : 'Type / for blocks'}
       aria-controls={commands ? menuId : undefined} aria-activedescendant={choices[selected] ? `${menuId}-${selected}` : undefined}
       onKeyDown={keyDown} onChange={event => {
         const text = event.currentTarget.value;
@@ -245,6 +248,7 @@ function ParagraphEditor({ block, draft, autoFocus, onEdit, onSplit, onConvert }
         setSelected(0);
         onEdit({ ...block, text });
       }} />
+    {onGoToCode && <button type="button" className="toolbar-button walkthrough-jump" onClick={onGoToCode}>Go to code</button>}
     {commands && <div className="block-choices" id={menuId} role="listbox" aria-label="Block commands">
       {choices.length ? choices.map(([type, label], index) => <button key={type}
         type="button" className="menu-option" id={`${menuId}-${index}`} role="option" tabIndex={-1}
@@ -267,7 +271,7 @@ function TaskEditor({ block, onEdit }: { block: Extract<Block, { type: 'task' }>
   </div>;
 }
 
-export function EditorBlock({ block, index, count, draft, autoFocus, disabled, onEdit, onMove, onRemove, onReplace, onNavigate, onSplit, onConvert, onContinue }: BlockProps) {
+export function EditorBlock({ block, index, count, draft, autoFocus, disabled, onEdit, onMove, onRemove, onReplace, onNavigate, onSplit, onConvert, onContinue, onGoToCode }: BlockProps) {
   const number = index + 1;
   return <div className={`editor-block block-${block.type}`} id={`block-${block.id}`} onKeyDownCapture={event => {
     if (!draft && event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !event.nativeEvent.isComposing) {
@@ -286,7 +290,7 @@ export function EditorBlock({ block, index, count, draft, autoFocus, disabled, o
           onSplit(event.currentTarget.selectionStart ?? block.text.length, event.currentTarget.selectionEnd ?? block.text.length);
         }} />}
       {block.type === 'paragraph' && <ParagraphEditor block={block} draft={draft} autoFocus={autoFocus}
-        onEdit={onEdit} onSplit={onSplit} onConvert={onConvert} />}
+        onEdit={onEdit} onSplit={onSplit} onConvert={onConvert} onGoToCode={onGoToCode} />}
       {block.type === 'table' && <TableEditor block={block} onEdit={onEdit} />}
       {block.type === 'code' && <CodeEditor block={block} disabled={disabled} onEdit={onEdit} />}
       {block.type === 'mermaid' && <MermaidEditor block={block} onEdit={onEdit} />}

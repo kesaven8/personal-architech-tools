@@ -1,5 +1,5 @@
 using System.Xml.Linq;
-using Architech;
+using SystemNotebook;
 using Microsoft.Windows.AppNotifications;
 
 var statePath = AppContext.BaseDirectory;
@@ -10,7 +10,7 @@ try
 {
     if (args is ["--test"])
     {
-        await Notify("Architech reminder test", "Windows reminders are working.", "test", DateTimeOffset.UtcNow.AddHours(1));
+        await Notify("System Notebook reminder test", "Windows reminders are working.", "test", DateTimeOffset.UtcNow.AddHours(1));
         return 0;
     }
 
@@ -40,6 +40,7 @@ async Task Notify(string title, string message, string tag, DateTimeOffset expir
         if (manager.Setting != AppNotificationSetting.Enabled)
             throw new InvalidOperationException($"Windows app notifications are disabled ({manager.Setting}).");
 
+        // Keep the group so an upgrade can recognize an already-posted daily reminder.
         const string group = "Architech";
         // Recover a successful post if saving the daily marker was interrupted.
         if (tag != "test" && (await manager.GetAllAsync()).Any(item => item.Tag == tag && item.Group == group)) return;

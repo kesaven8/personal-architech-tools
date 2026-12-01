@@ -175,7 +175,9 @@ test('applies diagram colors and preserves them in saved views and exports', asy
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
   const saved = await (await request.get(`/api/diagrams/${id}`)).json();
   expect(saved).toMatchObject({ backgroundColor: '#d7e9fa', textColor: '#252a7a', edges: [{ textColor: '#303030' }] });
+  await page.getByRole('combobox', { name: 'Appearance' }).selectOption('dark');
   await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(canvas).toHaveCSS('background-color', 'rgb(215, 233, 250)');
   await expect(icon).toHaveAttribute('src', /^data:image\/png/);
   await expect(gateway.locator('.node-label')).toHaveCSS('color', 'rgb(129, 32, 80)');
@@ -251,6 +253,10 @@ test('applies diagram colors and preserves them in saved views and exports', asy
   await page.getByRole('button', { name: 'Organize page', exact: true }).click();
   await page.getByRole('button', { name: 'Print review' }).click();
   await expect(page.getByRole('button', { name: 'Print / Save as PDF' })).toBeEnabled({ timeout: 35_000 });
+  await expect(page.locator('.print-review')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(page.getByRole('button', { name: 'Print / Save as PDF' })).toBeHidden();
   const printImage = page.getByRole('img', { name: `${title} copy` });
   await expect(printImage).toBeVisible();
   const print = await pixels(await printImage.getAttribute('src'));

@@ -8,7 +8,6 @@ async function addBlock(page, name) {
 
 test('creates a page directly in a folder from the sidebar', async ({ page, request }, testInfo) => {
   const folderName = `Project notes ${testInfo.project.name}`;
-  const title = `Release notes ${testInfo.project.name}`;
   await page.goto('/workspace');
   const sidebar = page.getByRole('complementary', { name: 'Pages' });
   const dialog = page.getByRole('dialog', { name: 'New page' });
@@ -30,16 +29,26 @@ test('creates a page directly in a folder from the sidebar', async ({ page, requ
   await expect(destination).toHaveValue('');
   await dialog.getByRole('button', { name: 'Cancel' }).click();
 
-  await sidebar.getByRole('button', { name: `Add page to ${folderName}` }).click();
-  await dialog.getByLabel('Page title').fill(title);
-  await dialog.getByLabel('Template').selectOption('Runbook');
-  await dialog.getByRole('button', { name: 'Create page' }).click();
-  await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
-  const saved = await request.get(`/api/pages/${page.url().split('/').at(-1)}`);
-  expect(await saved.json()).toMatchObject({
-    folderId,
-    blocks: expect.arrayContaining([expect.objectContaining({ type: 'heading', text: 'Symptoms' })]),
-  });
+  const templates = [
+    ['Blank', []],
+    ['Architecture Decision Record', ['Context', 'Options considered', 'Decision', 'Consequences']],
+    ['Design review', ['Goals', 'Proposed design', 'Risks', 'Open questions', 'Follow-ups']],
+    ['Runbook', ['Symptoms', 'Diagnosis', 'Recovery', 'Verification', 'Escalation']],
+  ];
+  for (const [template, headings] of templates) {
+    const title = `${template} notes ${testInfo.project.name}`;
+    await page.goto('/workspace');
+    await sidebar.getByRole('button', { name: `Add page to ${folderName}` }).click();
+    await dialog.getByLabel('Page title').fill(title);
+    await dialog.getByLabel('Template').selectOption(template);
+    await dialog.getByRole('button', { name: 'Create page' }).click();
+    await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
+    const saved = await request.get(`/api/pages/${page.url().split('/').at(-1)}`);
+    expect(await saved.json()).toMatchObject({
+      folderId,
+      blocks: headings.flatMap(text => [{ type: 'heading', text }, { type: 'paragraph', text: '' }]),
+    });
+  }
 });
 
 test('organizes, archives, restores, and deletes pages from the sidebar', async ({ page, request }, testInfo) => {
@@ -109,6 +118,154 @@ async function expectCode(editor, text) {
     Array.from(element.querySelectorAll('.cm-line'), line => line.textContent).join('\n'),
   )).toBe(text);
 }
+
+test('creates a code walkthrough and finds its saved source and snippet', async ({ page }, testInfo) => {
+  const folder = `Code study ${testInfo.project.name}`;
+  const title = `How workspace search works in ${testInfo.project.name}`;
+  const source = `server/workspace-discovery.mjs:1 (${testInfo.project.name})`;
+  const symbol = `searchPageIn${testInfo.project.name}`;
+  const snippet = `const ${symbol} = (blocks) => blocks.find(Boolean);\n`
+    + '// Use a long line to check that the editor keeps the rest of the page within the narrow viewport.\n';
+  const explanation = 'The first matching block supplies the search excerpt.';
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/workspace');
+  const sidebar = page.getByRole('complementary', { name: 'Pages' });
+  await sidebar.getByRole('button', { name: 'New folder' }).click();
+  await page.getByLabel('Folder name').fill(folder);
+  await page.getByRole('button', { name: 'Create folder' }).click();
+
+  await sidebar.getByRole('button', { name: `Add page to ${folder}` }).press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'New page' });
+  const pageTitle = dialog.getByLabel('Page title');
+  const template = dialog.getByLabel('Template');
+  await dialog.getByRole('button', { name: 'Close dialog' }).press('Tab');
+  await expect(pageTitle).toBeFocused();
+  await pageTitle.fill(title);
+  await page.keyboard.press('Tab');
+  await expect(template).toBeFocused();
+  await template.press('End');
+  await expect(template).toHaveValue('Code walkthrough');
+  await expect(dialog.getByLabel('Folder', { exact: true }).locator('option:checked')).toHaveText(folder);
+  await dialog.getByRole('button', { name: 'Create page' }).press('Enter');
+  await expect(page.getByRole('heading', { name: title })).toBeVisible();
+
+  const headings = page.getByRole('textbox', { name: 'Heading', exact: true });
+  const paragraphs = page.getByRole('textbox', { name: 'Text block', exact: true });
+  const sourceField = page.getByRole('textbox', { name: 'Source', exact: true });
+  const editor = page.getByRole('textbox', { name: 'Code snippet' });
+  const language = page.getByRole('textbox', { name: 'Code language' });
+  await expect(sourceField).toBeFocused();
+  await expect(sourceField).toHaveAttribute('placeholder', /repository link/);
+  await expect(headings).toHaveCount(5);
+  expect(await headings.evaluateAll(inputs => inputs.map(input => input.value))).toEqual([
+    'Source', 'Code snippet', 'What it does', 'How it works', 'Questions to verify',
+  ]);
+  await expect(page.locator('.editor-block').nth(3).getByRole('textbox', { name: 'Code snippet' })).toBeVisible();
+  await expect(editor.getByText('Paste or type code', { exact: true })).toBeVisible();
+
+  await sourceField.fill(source);
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Go to code' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(editor).toBeFocused();
+  await language.fill('JavaScript');
+  await editor.focus();
+  await editor.evaluate((element, text) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', text);
+    element.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData }));
+  }, snippet);
+  await expectCode(editor, snippet);
+  await expect(editor.locator('.cm-line span[class]').filter({ hasText: /^const$/ })).toBeVisible();
+  await paragraphs.nth(0).fill(explanation);
+  await paragraphs.nth(1).fill('Follow the request from the route handler to the search matcher. '.repeat(100));
+  await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+
+  const backToCode = page.getByRole('button', { name: 'Back to code' });
+  await page.evaluate(() => window.scrollTo(0, 950));
+  const notesScroll = await page.evaluate(() => window.scrollY);
+  await backToCode.press('Enter');
+  await expect(editor).toBeFocused();
+  await page.getByRole('button', { name: 'Return to notes' }).press('Enter');
+  await expect(backToCode).toBeFocused();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(notesScroll);
+
+  await editor.press('ControlOrMeta+Home');
+  await editor.press('Shift+End');
+  const firstLine = snippet.split('\n')[0];
+  await expect.poll(() => page.evaluate(() => window.getSelection().toString())).toBe(firstLine);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(backToCode).toBeHidden();
+  await expect(editor).toBeFocused();
+  await expect.poll(() => page.evaluate(() => window.getSelection().toString())).toBe(firstLine);
+  const snippetPanel = page.locator('.walkthrough-snippet');
+  await page.evaluate(() => window.scrollTo(0, 700));
+  await expect.poll(async () => Math.round((await snippetPanel.boundingBox()).y)).toBe(66);
+  expect((await snippetPanel.boundingBox()).x).toBeLessThan((await paragraphs.nth(0).boundingBox()).x);
+
+  await page.reload();
+  await expect(sourceField).toHaveValue(source);
+  await expect(paragraphs.nth(0)).toHaveValue(explanation);
+  await expect(language).toHaveValue('JavaScript');
+  await expectCode(editor, snippet);
+
+  const pagesButton = page.getByRole('button', { name: 'Pages', exact: true });
+  await pagesButton.press('Enter');
+  const folderButton = sidebar.getByRole('button', { name: folder, exact: true });
+  const folderContents = sidebar.locator(`[id="${await folderButton.getAttribute('aria-controls')}"]`);
+  await expect(folderContents.getByRole('link', { name: title })).toBeVisible();
+
+  const search = sidebar.getByRole('textbox', { name: 'Search pages' });
+  const result = sidebar.getByRole('navigation', { name: 'Search results' }).getByRole('link', { name: new RegExp(title) });
+  await search.fill(symbol);
+  await result.press('Enter');
+  await expect(editor).toBeFocused();
+
+  await pagesButton.press('Enter');
+  await search.fill(source);
+  await result.press('Enter');
+  await expect(sourceField).toBeFocused();
+});
+
+test('upgrades an existing code walkthrough and preserves its blocks when falling back to the standard editor', async ({ page, request }) => {
+  const heading = text => ({ id: randomUUID(), type: 'heading', level: 2, text });
+  const paragraph = text => ({ id: randomUUID(), type: 'paragraph', text });
+  const source = paragraph('server/workspace.mjs:118');
+  const snippet = { id: randomUUID(), type: 'code', language: 'JavaScript', text: 'const legacyWalkthrough = true;' };
+  const blocks = [heading('Source'), source, heading('Code snippet'), snippet,
+    heading('What it does'), paragraph('Existing explanation'), heading('How it works'), paragraph(''),
+    heading('Questions to verify'), paragraph('')];
+  const title = 'Existing walkthrough';
+  const created = await request.post('/api/pages', { data: { title, blocks } });
+  expect(created.status()).toBe(201);
+  const { id } = await created.json();
+  const path = `/workspace/${id}`;
+
+  await page.goto(`${path}#block-${snippet.id}`);
+  const editor = page.getByRole('textbox', { name: 'Code snippet' });
+  await expect(editor).toBeFocused();
+  await expect(page.locator('.walkthrough-layout')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Use walkthrough layout' }).press('Enter');
+  await expect(page.getByRole('textbox', { name: 'Source', exact: true })).toBeFocused();
+  await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
+  const saved = await (await request.get(`/api/pages/${id}`)).json();
+  expect(saved.walkthrough).toEqual({ sourceId: source.id, snippetId: snippet.id });
+  expect(saved.blocks).toEqual(blocks);
+
+  await page.reload();
+  await expect(page.locator('.walkthrough-layout')).toBeVisible();
+  await expect(editor).toBeFocused();
+  await expectCode(editor, snippet.text);
+  await page.getByRole('button', { name: 'Remove block 4', exact: true }).press('Enter');
+  await expect(page.locator('.walkthrough-layout')).toHaveCount(0);
+  await expect(page.getByRole('textbox', { name: 'Text block', exact: true }).nth(1)).toHaveValue('Existing explanation');
+  await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
+  await expect(page.locator('.walkthrough-layout')).toHaveCount(0);
+});
 
 test('writes prose and inserts a table, code, and a diagram using the keyboard', async ({ page, request }, testInfo) => {
   const title = `Keyboard document ${testInfo.project.name}`;
