@@ -1,0 +1,16 @@
+**
+!Dockerfile
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!index.html
+!tsconfig.json
+!vite.config.ts
+!scripts/
+!scripts/assets.mjs
+!server/
+!server/*.mjs
+!shared/
+!shared/*.mjs
+!src/
+!src/**

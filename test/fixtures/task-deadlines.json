@@ -1,0 +1,16 @@
+{
+  "blocks": [
+    { "id": "bf918831-af5a-4943-86d8-61eb808b3e52", "type": "paragraph", "text": "Project notes" },
+    { "id": "dce2511d-2215-4415-a7a7-33c0ed701670", "type": "task", "text": "Overdue", "dueDate": "2026-11-24", "completed": false },
+    { "id": "e453f15c-7c80-4d1b-a344-d45d475a5bbb", "type": "task", "text": "Due today", "dueDate": "2026-11-25", "completed": false },
+    { "id": "417bfcd7-9f6e-4c98-ad9e-bd906616e83f", "type": "task", "text": "Future", "dueDate": "2026-11-26", "completed": false },
+    { "id": "df356871-9c8d-490f-b695-3c0bd027f489", "type": "task", "text": "Undated", "dueDate": null, "completed": false },
+    { "id": "db28ede3-43b9-470a-bc4d-e0724b0c3f56", "type": "task", "text": "Complete", "dueDate": "2026-11-24", "completed": true },
+    { "id": "4ba33253-7891-4fb7-bbfc-8ea3da82adc8", "type": "task", "text": " ", "dueDate": "2026-11-24", "completed": false }
+  ],
+  "checks": [
+    { "instant": "2026-11-24T19:59:59Z", "date": "2026-11-24", "due": 1, "overdue": 0 },
+    { "instant": "2026-11-24T20:00:00Z", "date": "2026-11-25", "due": 1, "overdue": 1 },
+    { "instant": "2026-11-25T20:00:00Z", "date": "2026-11-26", "due": 1, "overdue": 2 }
+  ]
+}

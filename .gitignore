@@ -1,0 +1,10 @@
+node_modules/
+dist/
+public/generated/
+diagrams/
+.env
+test-results/
+scripts/reminders/bin/
+scripts/reminders/obj/
+test/reminders/bin/
+test/reminders/obj/

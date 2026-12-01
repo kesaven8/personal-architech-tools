@@ -1,0 +1,13 @@
+services:
+  diagrams:
+    build: .
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      HOST: 0.0.0.0
+      DIAGRAM_DIR: /data
+    volumes:
+      - type: bind
+        source: ${DIAGRAMS_PATH:-./diagrams}
+        target: /data
+    restart: unless-stopped
