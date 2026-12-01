@@ -1,9 +1,9 @@
 import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState, type DragEvent } from 'react';
 import { AlignCenterHorizontal, AlignCenterVertical, Check, ChevronsUpDown, Cloud, Focus, Grip, Hand, Minus, MousePointer2, Plus, Redo2, Search, Shapes, Trash2, Undo2 } from 'lucide-react';
 import { Background, ConnectionMode, ReactFlow, ReactFlowProvider, useReactFlow, useViewport, type Connection, type EdgeChange, type NodeChange } from '@xyflow/react';
-import { awsIconSource, DiagramTextColorContext, edgeTypes, LabelEditContext, makeEdges, makeNodes, nodeTypes, shapeIcons, type LabelTarget } from './diagram';
+import { awsIconSource, CodeFlowEditorContext, DiagramTextColorContext, edgeTypes, LabelEditContext, LinkedDiagram, makeEdges, makeNodes, nodeTypes, shapeIcons, type LabelTarget } from './diagram';
 import { basicShapeGroups, basicShapes, hexColorPattern } from '../shared/diagram.mjs';
-import { absolutePosition, awsBoundaries, grid, isBoundary, removeElements, reparent, type Component, type Content, type IconAsset, type PaletteItem, type Side, type TextSize } from './model';
+import { absolutePosition, awsBoundaries, grid, isBoundary, removeElements, reparent, snapped, type Component, type Connector, type Content, type DiagramSummary, type IconAsset, type PaletteItem, type Point, type Side, type TextSize } from './model';
 
 const paletteTransfer = 'application/x-system-notebook-shape';
 const emptySelection = { nodes: new Set<string>(), edges: new Set<string>() };
@@ -105,9 +105,29 @@ function ZoomControls() {
   </div>;
 }
 
-type EditorProps = { content: Content; onEdit: (content: Content) => void; catalog: IconAsset[]; catalogError: boolean };
+function newComponent(item: PaletteItem, position: Point): Component {
+  const container = isBoundary(item.kind);
+  return {
+    id: crypto.randomUUID(), kind: item.kind, label: item.label, size: 'medium', position,
+    width: container ? 320 : item.kind === 'aws' ? 144 : item.kind === 'circle' ? 112 : 160,
+    height: container ? 224 : item.kind === 'aws' || item.kind === 'flow-decision' ? 104 : item.kind === 'circle' ? 112 : 64,
+    iconId: item.icon?.id,
+  };
+}
 
-function Surface({ content, onEdit, catalog, catalogError }: EditorProps) {
+function newConnector(connection: Connection): Connector {
+  return { id: crypto.randomUUID(), source: connection.source, target: connection.target,
+    sourceHandle: (connection.sourceHandle ?? undefined) as Side | undefined,
+    targetHandle: (connection.targetHandle ?? undefined) as Side | undefined,
+    label: '', size: 'medium', dashed: false };
+}
+
+type EditorProps = {
+  content: Content; onEdit: (content: Content) => void; catalog: IconAsset[]; catalogError: boolean;
+  diagramId: string; diagrams: DiagramSummary[]; onRefreshDiagrams: () => void;
+};
+
+function Surface({ content, onEdit, catalog, catalogError, diagramId, diagrams, onRefreshDiagrams }: EditorProps) {
   const [selection, setSelection] = useState(emptySelection);
   const [pan, setPan] = useState(false);
   const [snap, setSnap] = useState(true);
@@ -124,6 +144,8 @@ function Surface({ content, onEdit, catalog, catalogError }: EditorProps) {
   const singleNode = selection.nodes.size === 1 && selection.edges.size === 0 ? content.nodes.find(node => selection.nodes.has(node.id)) : undefined;
   const singleEdge = selection.edges.size === 1 && selection.nodes.size === 0 ? content.edges.find(edge => selection.edges.has(edge.id)) : undefined;
   const selectionCount = selection.nodes.size + selection.edges.size;
+  const targets = useMemo(() => new Map(diagrams.filter(diagram => diagram.id !== diagramId)
+    .sort((a, b) => a.title.localeCompare(b.title)).map(diagram => [diagram.id, diagram.title])), [diagramId, diagrams]);
 
   const commit = useCallback((next: Content) => {
     past.current = [...past.current.slice(-79), content];
@@ -144,11 +166,13 @@ function Surface({ content, onEdit, catalog, catalogError }: EditorProps) {
 
   const finishLabelEdit = useCallback((value?: string, restoreFocus = false) => {
     if (!labelTarget) return;
-    const { kind, id } = labelTarget;
+    const { kind, id, justAdded } = labelTarget;
     setLabelTarget(null);
     if (value !== undefined) {
       if (kind === 'node' && content.nodes.some(node => node.id === id && node.label !== value)) {
-        commit({ ...content, nodes: content.nodes.map(node => node.id === id ? { ...node, label: value } : node) });
+        const next = { ...content, nodes: content.nodes.map(node => node.id === id ? { ...node, label: value } : node) };
+        if (justAdded) onEdit(next);
+        else commit(next);
       }
       if (kind === 'edge' && content.edges.some(edge => edge.id === id && edge.label !== value)) {
         commit({ ...content, edges: content.edges.map(edge => edge.id === id ? { ...edge, label: value } : edge) });
@@ -159,7 +183,7 @@ function Surface({ content, onEdit, catalog, catalogError }: EditorProps) {
         `.react-flow__${kind}[data-id="${CSS.escape(id)}"]`,
       )?.focus({ preventScroll: true });
     }
-  }, [commit, content, labelTarget]);
+  }, [commit, content, labelTarget, onEdit]);
   const labelEdit = useMemo(() => labelTarget ? { target: labelTarget, finish: finishLabelEdit } : null,
     [labelTarget, finishLabelEdit]);
 
@@ -206,16 +230,42 @@ function Surface({ content, onEdit, catalog, catalogError }: EditorProps) {
     if (!rect) return;
     const offset = (dropOffset.current++ % 7) * 23;
     const position = screenToFlowPosition(screen ?? { x: rect.left + rect.width * 0.46 + offset, y: rect.top + rect.height * 0.38 + offset }, { snapToGrid: snap });
-    const container = isBoundary(item.kind);
-    const node: Component = {
-      id: crypto.randomUUID(), kind: item.kind, label: item.label, size: 'medium',
-      width: container ? 320 : item.kind === 'aws' ? 144 : item.kind === 'circle' ? 112 : 160,
-      height: container ? 224 : item.kind === 'aws' ? 104 : item.kind === 'circle' ? 112 : 64, position,
-      iconId: item.icon?.id,
-    };
+    const node = newComponent(item, position);
     const ids = new Set([node.id]);
     commit({ ...content, nodes: reparent([...content.nodes, node], ids) });
     setSelection({ nodes: ids, edges: new Set() });
+  }
+
+  function quickAdd(source: Component, item: PaletteItem) {
+    const byId = new Map(content.nodes.map(node => [node.id, node]));
+    const origin = absolutePosition(source, byId);
+    const next = newComponent(item, { x: origin.x, y: origin.y + source.height + 2 * grid });
+    next.position.x += (source.width - next.width) / 2;
+    if (snap) {
+      next.position.x = snapped(next.position.x);
+      next.position.y = Math.ceil(next.position.y / grid) * grid;
+    }
+    const ids = new Set([next.id]);
+    while (next.position.y <= 100000) {
+      const updated = reparent([...content.nodes, next], ids);
+      const parentId = updated[updated.length - 1].parentId;
+      const { x, y } = next.position;
+      const lowestOverlap = content.nodes.reduce((bottom, sibling) => {
+        if (sibling.id === source.id ||
+          (sibling.parentId !== source.parentId && sibling.parentId !== parentId)) return bottom;
+        const position = absolutePosition(sibling, byId);
+        return position.x < x + next.width && position.x + sibling.width > x &&
+          position.y < y + next.height && position.y + sibling.height > y ? Math.max(bottom, position.y + sibling.height) : bottom;
+      }, y);
+      if (lowestOverlap === y) {
+        const edge = newConnector({ source: source.id, target: next.id, sourceHandle: 'bottom', targetHandle: 'top' });
+        commit({ ...content, nodes: updated, edges: [...content.edges, edge] });
+        setSelection({ nodes: ids, edges: new Set() });
+        setLabelTarget({ kind: 'node', id: next.id, justAdded: true });
+        return;
+      }
+      next.position.y = snap ? Math.ceil(lowestOverlap / grid) * grid : lowestOverlap;
+    }
   }
 
   function drop(event: DragEvent) {
@@ -284,9 +334,7 @@ function Surface({ content, onEdit, catalog, catalogError }: EditorProps) {
     const duplicate = content.edges.some(edge => edge.source === connection.source && edge.target === connection.target &&
       edge.sourceHandle === connection.sourceHandle && edge.targetHandle === connection.targetHandle);
     if (duplicate) return;
-    const edge = { id: crypto.randomUUID(), source: connection.source, target: connection.target,
-      sourceHandle: connection.sourceHandle as Side | undefined, targetHandle: connection.targetHandle as Side | undefined,
-      label: '', size: 'medium' as const, dashed: false };
+    const edge = newConnector(connection);
     commit({ ...content, edges: [...content.edges, edge] });
     setSelection({ nodes: new Set(), edges: new Set([edge.id]) });
   }
@@ -319,12 +367,17 @@ function Surface({ content, onEdit, catalog, catalogError }: EditorProps) {
     if (singleNode) commit({ ...content, nodes: content.nodes.map(node => node.id === singleNode.id ? { ...node, [key]: color } : node) });
   }
 
+  function linkSubprocess(linkedDiagramId?: string) {
+    if (singleNode?.kind !== 'flow-subprocess' || singleNode.linkedDiagramId === linkedDiagramId) return;
+    commit({ ...content, nodes: content.nodes.map(node => node.id === singleNode.id ? { ...node, linkedDiagramId } : node) });
+  }
+
   return <div className="editor-layout">
     <Palette catalog={catalog} catalogError={catalogError} onAdd={add} />
     <main className="canvas" ref={renderArea} data-text-style={content.style} data-tool={pan ? 'pan' : 'select'}
       aria-label="Diagram canvas" style={{ backgroundColor: content.backgroundColor }} onDrop={drop}
       onDoubleClickCapture={event => {
-        if (!(event.target instanceof Element) || event.target.closest('textarea, .react-flow__handle, .react-flow__resize-control')) return;
+        if (!(event.target instanceof Element) || event.target.closest('textarea, button, a, .react-flow__handle, .react-flow__resize-control')) return;
         const element = event.target.closest(`${flowElementSelector}, .edge-label[data-edge-id]`);
         if (element && startLabelEdit(element)) {
           // Handle the gesture before the flow pane receives it as a zoom command.
@@ -338,6 +391,7 @@ function Surface({ content, onEdit, catalog, catalogError }: EditorProps) {
       }}
       onDragOver={event => { if (event.dataTransfer.types.includes(paletteTransfer)) { event.preventDefault(); event.dataTransfer.dropEffect = 'copy'; } }}>
       <DiagramTextColorContext.Provider value={content.textColor}><LabelEditContext.Provider value={labelEdit}>
+      <CodeFlowEditorContext.Provider value={{ targets, quickAdd: !pan && selectionCount === 1 ? quickAdd : undefined }}>
         <ReactFlow id="editor" nodes={nodes} edges={edges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} onNodesChange={updateNodes}
           onEdgesChange={updateEdges} onConnect={connect} onNodeDragStop={(_event, node, moved) => {
             const current = draftRef.current;
@@ -352,6 +406,7 @@ function Surface({ content, onEdit, catalog, catalogError }: EditorProps) {
           elevateNodesOnSelect={false} proOptions={{ hideAttribution: true }}>
           <Background color="#aabcc3" gap={grid} size={1.1} />
         </ReactFlow>
+      </CodeFlowEditorContext.Provider>
       </LabelEditContext.Provider></DiagramTextColorContext.Provider>
       <div className="floating canvas-tools" aria-label="Canvas tools">
         <button className={`icon-button ${!pan ? 'active' : ''}`} aria-label="Select tool" aria-pressed={!pan} title="Select tool" onClick={() => setPan(false)}><MousePointer2 size={17} /></button>
@@ -373,6 +428,20 @@ function Surface({ content, onEdit, catalog, catalogError }: EditorProps) {
       <div className="panel-heading"><h2>{selectionCount ? 'Properties' : 'Diagram style'}</h2><ChevronsUpDown size={16} /></div>
       <div className="inspector-body">
         {(singleNode || singleEdge) && <>
+          {singleNode?.kind === 'flow-subprocess' && <>
+            <label htmlFor="subprocess-target">Linked diagram</label>
+            <select id="subprocess-target" value={singleNode.linkedDiagramId ?? ''} onFocus={onRefreshDiagrams}
+              onChange={event => linkSubprocess(event.target.value || undefined)}>
+              <option value="">No linked diagram</option>
+              {singleNode.linkedDiagramId && !targets.has(singleNode.linkedDiagramId) &&
+                <option value={singleNode.linkedDiagramId} disabled>Linked diagram unavailable</option>}
+              {[...targets].map(([id, title]) => <option key={id} value={id}>{title}</option>)}
+            </select>
+            {singleNode.linkedDiagramId && <div className="subprocess-link-actions">
+              <LinkedDiagram id={singleNode.linkedDiagramId} title={targets.get(singleNode.linkedDiagramId)} />
+              <button type="button" className="secondary" onClick={() => linkSubprocess()}>Clear link</button>
+            </div>}
+          </>}
           <label htmlFor="element-size">Text size</label>
           <select id="element-size" value={singleNode?.size ?? singleEdge?.size} onChange={event => editSelection({ size: event.target.value as TextSize })}>
             <option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option>

@@ -1,4 +1,4 @@
-import { boundaries, type shapes } from '../shared/diagram.mjs';
+import { boundaries, codeFlowShapes, type shapes } from '../shared/diagram.mjs';
 
 export type Boundary = 'boundary' | 'region' | 'vpc' | 'az' | 'subnet';
 export type Kind = (typeof shapes)[number];
@@ -7,7 +7,7 @@ export type Point = { x: number; y: number };
 export type Side = 'top' | 'right' | 'bottom' | 'left';
 export type Component = {
   id: string; kind: Kind; label: string; size: TextSize; position: Point;
-  width: number; height: number; parentId?: string; iconId?: string;
+  width: number; height: number; parentId?: string; iconId?: string; linkedDiagramId?: string;
   fillColor?: string; textColor?: string; iconTint?: string;
 };
 export type Connector = {
@@ -25,6 +25,7 @@ export type IconAsset = { id: string; title: string; alias?: string; category: s
 export type PaletteItem = { kind: Kind; label: string; icon?: IconAsset };
 
 export const isBoundary = (kind: Kind): kind is Boundary => boundaries.includes(kind);
+export const isCodeFlow = (kind: Kind) => codeFlowShapes.some(shape => shape.kind === kind);
 export const textSizes = { small: 13, medium: 17, large: 22 };
 export const awsBoundaries: PaletteItem[] = [
   { kind: 'region', label: 'AWS Region' }, { kind: 'vpc', label: 'VPC' },
@@ -67,7 +68,7 @@ export function reparent(nodes: Component[], ids: Set<string>) {
     }
     return false;
   }
-  const containers = nodes.filter(node => !ids.has(node.id) && !hasMovingAncestor(node))
+  const containers = nodes.filter(node => !ids.has(node.id) && !isCodeFlow(node.kind) && !hasMovingAncestor(node))
     .map(node => ({ ...node, ...absolutePosition(node, byId) }))
     .sort((a, b) => a.width * a.height - b.width * b.height);
   return nodes.map(node => {

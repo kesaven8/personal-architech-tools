@@ -161,6 +161,32 @@ button, h1, h2, h3, p { margin: 0; }
 .component-geometry .node-label { position: relative; max-height: 100%; overflow: hidden; }
 .component-circle { border-radius: 50%; padding: 16%; }
 .component-rectangle { border-radius: 0; }
+.component-flow-start, .component-flow-end { border-radius: 999px; padding-inline: 14%; }
+.component-flow-step, .component-flow-subprocess { border-radius: 0; }
+.component-flow-subprocess { position: relative; padding-inline: 15%; }
+.component-flow-subprocess::before {
+  content: ''; position: absolute; inset: 0 10%; pointer-events: none; border-inline: 1.5px solid #8eb6b2;
+}
+.component-flow-decision, .component-flow-decision.is-selected {
+  position: relative; padding: 14% 20%; border: 0; outline: 0; background: transparent;
+}
+.decision-outline, .decision-outline::before { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.decision-outline { position: absolute; inset: 0; background: #8eb6b2; pointer-events: none; }
+.decision-outline::before { content: ''; position: absolute; inset: 2px 3px; background: var(--decision-fill, #fff); }
+.component-flow-decision.is-selected .decision-outline { background: #159d8b; }
+.component-flow-decision.is-selected .decision-outline::before { inset: 3px 4px; }
+.flow-node-action {
+  display: grid; place-items: center; width: 24px; height: 24px; padding: 0;
+  border: 1px solid var(--control-border, #b4c6cb); border-radius: 6px; color: var(--accent-deep);
+  background: var(--panel); cursor: pointer;
+}
+.flow-node-action:hover { background: var(--accent-soft); }
+.flow-linked-action { position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; }
+.flow-linked-action[role="img"] { color: var(--muted); cursor: default; }
+.flow-quick-add { position: absolute; z-index: 4; top: 100%; left: calc(50% + 12px); margin-top: 4px; }
+.flow-add-choices.menu { left: 0; right: auto; top: calc(100% + 4px); min-width: 145px; }
+.subprocess-link-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 7px; font-size: .8125rem; }
+.subprocess-link-actions a { color: var(--accent-deep); }
 .component-trapezium, .component-trapezium.is-selected {
   position: relative;
   padding-inline: 22%;

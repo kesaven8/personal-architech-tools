@@ -1,6 +1,15 @@
 import { z } from 'zod';
 
+export const codeFlowShapes = /** @type {const} */ ([
+  { kind: 'flow-start', label: 'Start', aliases: 'entry trigger' },
+  { kind: 'flow-step', label: 'Step', aliases: 'process action operation' },
+  { kind: 'flow-decision', label: 'Decision', aliases: 'condition branch if switch' },
+  { kind: 'flow-subprocess', label: 'Subprocess', aliases: 'function workflow linked diagram' },
+  { kind: 'flow-end', label: 'End', aliases: 'exit return stop' },
+]);
+
 export const basicShapeGroups = /** @type {const} */ ([
+  { label: 'Code Flow', items: codeFlowShapes },
   { label: 'Geometry', items: [
     { kind: 'circle', label: 'Circle' },
     { kind: 'rectangle', label: 'Rectangle' },
@@ -45,6 +54,7 @@ const coordinate = z.number().min(-100000).max(100000);
 const label = z.string().max(300);
 export const hexColorPattern = /^#[0-9a-fA-F]{6}$/;
 const optionalColor = z.string().length(7).regex(hexColorPattern).optional();
+export const diagramId = z.uuid();
 
 const node = z.object({
   id: elementId,
@@ -54,11 +64,14 @@ const node = z.object({
   position: z.object({ x: coordinate, y: coordinate }),
   parentId: elementId.optional(),
   iconId: z.string().regex(/^[a-z0-9-]{1,160}$/).optional(),
+  linkedDiagramId: diagramId.optional(),
   fillColor: optionalColor,
   textColor: optionalColor,
   iconTint: optionalColor,
   width: z.number().min(80).max(12000),
   height: z.number().min(48).max(12000),
+}).refine(item => item.kind === 'flow-subprocess' || item.linkedDiagramId === undefined, {
+  path: ['linkedDiagramId'], message: 'Only subprocesses can link to diagrams.',
 });
 
 const edge = z.object({
@@ -102,7 +115,6 @@ export const contentSchema = z.object({
   }
 });
 
-export const diagramId = z.uuid();
 export const revisionSchema = z.number().int().min(1);
 export const documentSchema = z.intersection(contentSchema, z.object({
   id: diagramId, revision: revisionSchema, version: z.literal(1), updatedAt: z.iso.datetime(),

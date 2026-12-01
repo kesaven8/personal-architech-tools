@@ -1,17 +1,20 @@
 import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import {
-  AppWindow, ArrowLeftRight, Boxes, Braces, Cable, Circle, Cloud, Database, Fingerprint, Gauge,
+  AppWindow, ArrowLeftRight, Boxes, Braces, Cable, Circle, Cloud, Columns3, Database, Diamond, ExternalLink, Fingerprint, Gauge,
   Globe2, HardDrive, KeyRound, Layers, ListOrdered, MemoryStick, Network, Route, Router,
-  RectangleHorizontal, Server, ShieldCheck, ShieldEllipsis, Square, StickyNote, Timer, UserRound, Waypoints, Webhook,
+  Plus, RectangleHorizontal, Server, ShieldCheck, ShieldEllipsis, Square, StickyNote, Timer, UserRound, Waypoints, Webhook,
   type LucideIcon,
 } from 'lucide-react';
 import { BaseEdge, EdgeLabelRenderer, getSmoothStepPath, Handle, MarkerType, NodeResizer, Position, type Edge, type EdgeProps, type Node, type NodeProps } from '@xyflow/react';
-import { isBoundary, parentFirst, textSizes, type Component, type Connector, type Kind } from './model';
+import { codeFlowShapes } from '../shared/diagram.mjs';
+import { isBoundary, isCodeFlow, parentFirst, textSizes, type Component, type Connector, type Kind, type PaletteItem } from './model';
 import { tintedIcon } from './icon-tint';
 import { parseNoteLabel } from './note-label';
 
 export const shapeIcons = {
   circle: Circle, rectangle: RectangleHorizontal, trapezium: null,
+  'flow-start': RectangleHorizontal, 'flow-end': RectangleHorizontal, 'flow-step': Square,
+  'flow-decision': Diamond, 'flow-subprocess': Columns3,
   person: UserRound, application: AppWindow, service: Server, database: Database,
   external: Globe2, note: StickyNote, boundary: Square, aws: Cloud,
   region: Globe2, vpc: Network, az: Layers, subnet: Boxes,
@@ -23,10 +26,14 @@ export const shapeIcons = {
 } satisfies Record<Kind, LucideIcon | null>;
 export const PreviewContext = createContext(false);
 export const DiagramTextColorContext = createContext<string | undefined>(undefined);
-export type LabelTarget = { kind: 'node' | 'edge'; id: string };
+export type LabelTarget = { kind: 'node' | 'edge'; id: string; justAdded?: boolean };
 export const LabelEditContext = createContext<{
   target: LabelTarget;
   finish: (value?: string, restoreFocus?: boolean) => void;
+} | null>(null);
+export const CodeFlowEditorContext = createContext<{
+  quickAdd?: (source: Component, item: PaletteItem) => void;
+  targets: ReadonlyMap<string, string>;
 } | null>(null);
 const sides = { top: Position.Top, right: Position.Right, bottom: Position.Bottom, left: Position.Left };
 const awsBoundaryIcons: Partial<Record<Kind, string>> = { region: 'region', vpc: 'vpc', subnet: 'subnet' };
@@ -66,7 +73,7 @@ export function makeNodes(nodes: Component[], selection = new Set<string>()): Fl
       ariaLabel: label || item.kind, data: { item, hasChildren: parentIds.has(item.id), noteParts },
       dragHandle: boundary ? '.boundary-heading, .boundary-frame' : undefined,
       style: boundary ? { pointerEvents: 'none' } : undefined,
-      zIndex: boundary ? -1 : 0,
+      zIndex: boundary ? -1 : isCodeFlow(item.kind) && selection.has(item.id) ? 2 : 0,
     };
   });
 }
@@ -130,9 +137,53 @@ function ConnectionHandles() {
   return Object.entries(sides).map(([side, position]) => <Handle key={side} id={side} type="source" position={position} />);
 }
 
+function AddNextStep({ onAdd }: { onAdd: (item: PaletteItem) => void }) {
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const choices = useRef<HTMLDivElement>(null);
+  const id = useId();
+  useLayoutEffect(() => {
+    if (open) choices.current?.querySelector('button')?.focus({ preventScroll: true });
+  }, [open]);
+
+  return <div className="flow-quick-add nodrag nopan" onBlur={event => {
+    if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+  }} onKeyDown={event => {
+    if (event.key === 'Enter' || event.key === ' ') event.stopPropagation();
+    if (event.key !== 'Escape' || !open) return;
+    event.stopPropagation();
+    setOpen(false);
+    button.current?.focus({ preventScroll: true });
+  }}>
+    <button type="button" className="flow-node-action" ref={button} aria-label="Add next step" title="Add next step"
+      aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen(!open)}><Plus size={15} /></button>
+    {open && <div id={id} className="menu flow-add-choices" ref={choices} role="group" aria-label="Next step shape">
+      {codeFlowShapes.slice(1).map(item => {
+        const Icon = shapeIcons[item.kind];
+        return <button type="button" key={item.kind} className="menu-option" onClick={() => {
+          button.current?.focus({ preventScroll: true });
+          setOpen(false);
+          onAdd(item);
+        }}><Icon size={15} />{item.label}</button>;
+      })}
+    </div>}
+  </div>;
+}
+
+export function LinkedDiagram({ id, title, onCanvas = false }: { id: string; title?: string; onCanvas?: boolean }) {
+  const label = title ? `Open linked diagram: ${title} (new tab)` : 'Linked diagram unavailable';
+  const className = onCanvas ? 'flow-node-action flow-linked-action nodrag nopan' : undefined;
+  if (!title) return onCanvas ? <span className={className} title={label} aria-label={label} role="img"><ExternalLink size={13} /></span> : null;
+  return <a className={className} href={`/diagrams/${encodeURIComponent(id)}`} target="_blank" rel="noopener noreferrer"
+    aria-label={onCanvas ? label : undefined} title={label} onClick={onCanvas ? event => event.stopPropagation() : undefined}>
+    {onCanvas ? <ExternalLink size={13} /> : 'Open linked diagram (new tab)'}
+  </a>;
+}
+
 function ComponentNode({ data: { item, hasChildren, noteParts }, selected }: NodeProps<FlowNode>) {
   const preview = useContext(PreviewContext);
   const edit = useContext(LabelEditContext);
+  const flowEditor = useContext(CodeFlowEditorContext);
   const defaultTextColor = useContext(DiagramTextColorContext);
   const color = item.textColor ?? defaultTextColor;
   const editing = !preview && edit?.target.kind === 'node' && edit.target.id === item.id;
@@ -155,14 +206,17 @@ function ComponentNode({ data: { item, hasChildren, noteParts }, selected }: Nod
       <ConnectionHandles />
     </div>;
   }
-  const geometric = circle || item.kind === 'rectangle' || item.kind === 'trapezium';
-  const fill = item.kind === 'trapezium'
+  const codeFlow = isCodeFlow(item.kind);
+  const geometric = circle || item.kind === 'rectangle' || item.kind === 'trapezium' || codeFlow;
+  const fill = item.kind === 'flow-decision' ? { '--decision-fill': item.fillColor } as CSSProperties
+    : item.kind === 'trapezium'
     ? { '--trapezium-fill': item.fillColor } as CSSProperties
     : { backgroundColor: item.fillColor };
   return <div className={`component component-${item.kind} ${geometric ? 'component-geometry' : ''} ${hasChildren ? 'has-children' : ''} ${selected ? 'is-selected' : ''}`} data-export-part style={fill}>
     {awsIcon ? <AwsIcon className="node-aws-icon" source={awsIcon} tint={item.iconTint} /> :
       !geometric && Icon && <span className="node-symbol"><Icon size={20} strokeWidth={1.7} /></span>}
     {item.kind === 'trapezium' && <span className="trapezium-outline" aria-hidden="true" />}
+    {item.kind === 'flow-decision' && <span className="decision-outline" aria-hidden="true" />}
     {editing
       ? <InlineLabel name="Label" label={item.label} className="node-label diagram-type" fontSize={fontSize} color={color}
         codeHint={item.kind === 'note'} finish={edit.finish} />
@@ -172,6 +226,10 @@ function ComponentNode({ data: { item, hasChildren, noteParts }, selected }: Nod
       </span>}
     {resizer}
     <ConnectionHandles />
+    {!preview && flowEditor && item.linkedDiagramId && <LinkedDiagram id={item.linkedDiagramId}
+      title={flowEditor.targets.get(item.linkedDiagramId)} onCanvas />}
+    {!preview && codeFlow && selected && !editing && flowEditor?.quickAdd &&
+      <AddNextStep onAdd={next => flowEditor.quickAdd?.(item, next)} />}
   </div>;
 }
 

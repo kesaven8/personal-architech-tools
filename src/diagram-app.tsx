@@ -38,7 +38,7 @@ export function DiagramApp({ initialId }: { initialId?: string }) {
     window.history.replaceState(null, '', diagram ? `/diagrams/${diagram.id}` : '/diagrams');
   }
 
-  async function refresh() {
+  const refresh = useCallback(async () => {
     try {
       const result = await api<{ diagrams: DiagramSummary[]; unreadable: string[] }>();
       setList(result.diagrams);
@@ -48,7 +48,14 @@ export function DiagramApp({ initialId }: { initialId?: string }) {
       setError((problem as Error).message);
       return [];
     }
-  }
+  }, []);
+
+  const refreshDiagrams = useCallback(() => { void refresh(); }, [refresh]);
+
+  useEffect(() => {
+    window.addEventListener('focus', refreshDiagrams);
+    return () => window.removeEventListener('focus', refreshDiagrams);
+  }, [refreshDiagrams]);
 
   useEffect(() => {
     let alive = true;
@@ -222,7 +229,8 @@ export function DiagramApp({ initialId }: { initialId?: string }) {
     {status.phase === 'failed' && <div className="notice" role="alert"><AlertTriangle size={16} /><span>{status.message}</span></div>}
     {unreadable.length > 0 && <div className="notice" role="status"><AlertTriangle size={16} /><span>{unreadable.length} unreadable {unreadable.length === 1 ? 'file' : 'files'} in the diagrams folder.</span></div>}
     {error && !dialog && <div className="notice" role="alert"><AlertTriangle size={16} /><span>{error}</span><button className="icon-button" aria-label="Dismiss message" onClick={() => setError('')}><X size={16} /></button></div>}
-    {session ? <Editor key={session.token} content={session.content} onEdit={edit} catalog={catalog} catalogError={catalogError} /> : <main className="workspace-home">
+    {session ? <Editor key={session.token} content={session.content} onEdit={edit} catalog={catalog} catalogError={catalogError}
+      diagramId={session.document.id} diagrams={list} onRefreshDiagrams={refreshDiagrams} /> : <main className="workspace-home">
       <div className="welcome">
         <div className="welcome-art" aria-hidden="true"><span><Layers3 size={37} strokeWidth={1.5} /></span><i /><span><FolderOpen size={29} strokeWidth={1.6} /></span></div>
         <h1>Your diagram workspace</h1>

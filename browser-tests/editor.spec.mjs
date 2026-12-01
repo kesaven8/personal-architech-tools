@@ -25,6 +25,141 @@ async function getDownload(page, background) {
   return readFile(await (await download).path());
 }
 
+test('adds and renames a connected code flow step in one undo operation', async ({ page, request }) => {
+  const created = await request.post('/api/diagrams', { data: {
+    title: 'Quick-add code flow', style: 'clean', edges: [], nodes: [
+      node('frame', 'boundary', 'Order validation', 32, 32, 416, 368),
+      node('start', 'flow-start', 'Order received', 96, 64, 160, 64, { parentId: 'frame' }),
+      node('obstacle', 'rectangle', 'Existing component', 96, 160, 160, 64, { parentId: 'frame' }),
+    ],
+  } });
+  expect(created.status()).toBe(201);
+  const { id } = await created.json();
+  await page.goto(`/diagrams/${id}`);
+  const canvas = page.getByRole('main', { name: 'Diagram canvas' });
+  await canvas.getByText('Order received', { exact: true }).click();
+  const add = canvas.getByRole('button', { name: 'Add next step' });
+  const choices = canvas.getByRole('group', { name: 'Next step shape' });
+  await add.click();
+  await expect(choices.getByRole('button')).toHaveText(['Step', 'Decision', 'Subprocess', 'End']);
+  await choices.getByRole('button', { name: 'Step', exact: true }).press('Escape');
+  await expect(choices).toHaveCount(0);
+  await expect(add).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(choices.getByRole('button', { name: 'Step', exact: true })).toBeFocused();
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  const label = canvas.getByRole('textbox', { name: 'Label' });
+  await expect(label).toBeFocused();
+  await label.fill('Order valid?');
+  await label.press('Enter');
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  const saved = await (await request.get(`/api/diagrams/${id}`)).json();
+  const decision = saved.nodes.at(-1);
+  expect(decision).toMatchObject({ kind: 'flow-decision', label: 'Order valid?', parentId: 'frame', position: { x: 96, y: 224 } });
+  expect(saved.edges).toMatchObject([{ source: 'start', target: decision.id, sourceHandle: 'bottom', targetHandle: 'top' }]);
+
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await expect(canvas.locator('.component-flow-decision, .react-flow__edge')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Redo', exact: true }).click();
+  await expect(canvas.getByText('Order valid?', { exact: true })).toBeVisible();
+  await expect(canvas.locator('.react-flow__edge')).toHaveCount(1);
+  await canvas.getByText('Order valid?', { exact: true }).click();
+  await add.click();
+  await choices.getByRole('button', { name: 'End', exact: true }).click();
+  await expect(label).toBeFocused();
+  await label.press('Escape');
+  await expect(canvas.locator('.component-flow-end')).toBeVisible();
+});
+
+test('saves, previews, and exports a code flow with a linked subprocess', async ({ page, request }) => {
+  const create = async (title, nodes = [], edges = []) => {
+    const response = await request.post('/api/diagrams', { data: { title, style: 'clean', nodes, edges } });
+    expect(response.status()).toBe(201);
+    return response.json();
+  };
+  const details = await create('Payment authorization');
+  const replacement = await create('Payment recovery');
+  const edge = (id, source, target, sourceHandle, targetHandle, label = '', dashed = false) =>
+    ({ id, source, target, sourceHandle, targetHandle, label, dashed, size: 'small' });
+  const diagram = await create('Order checkout', [
+    node('start', 'flow-start', 'Order received', 0, 144, 152, 64, { fillColor: '#e8f5f3' }),
+    node('validate', 'flow-step', 'Validate order', 208, 144, 152, 64),
+    node('valid', 'flow-decision', 'Order valid?', 416, 120, 176, 112, { fillColor: '#fff5db' }),
+    node('pay', 'flow-subprocess', 'Authorize payment', 696, 144, 192, 64, { fillColor: '#eaf2fb' }),
+    node('reject', 'flow-end', 'Return 400', 428, 304, 152, 64, { fillColor: '#fcefee' }),
+    node('retry', 'flow-step', 'Wait and retry', 712, 304, 160, 64),
+    node('done', 'flow-end', 'Order confirmed', 712, -16, 160, 64, { fillColor: '#e8f5f3' }),
+  ], [
+    edge('receive', 'start', 'validate', 'right', 'left'),
+    edge('check', 'validate', 'valid', 'right', 'left'),
+    edge('yes', 'valid', 'pay', 'right', 'left', 'Yes'),
+    edge('no', 'valid', 'reject', 'bottom', 'top', 'No'),
+    edge('approved', 'pay', 'done', 'top', 'bottom', 'Approved'),
+    edge('transient', 'pay', 'retry', 'bottom', 'top', 'Transient error'),
+    edge('retry-payment', 'retry', 'pay', 'right', 'right', 'Retry', true),
+  ]);
+  await page.goto(`/diagrams/${diagram.id}`);
+  const canvas = page.getByRole('main', { name: 'Diagram canvas' });
+  const subprocess = canvas.getByText('Authorize payment', { exact: true });
+  const picker = page.getByRole('combobox', { name: 'Linked diagram' });
+  await subprocess.click();
+  await expect(picker.locator(`option[value="${diagram.id}"]`)).toHaveCount(0);
+  await picker.selectOption(details.id);
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await page.reload();
+  const link = canvas.getByRole('link', { name: /Open linked diagram/ });
+  await expect(link).toHaveAttribute('href', `/diagrams/${details.id}`);
+  await expect(canvas.getByText('Transient error', { exact: true })).toBeVisible();
+  const [popup] = await Promise.all([page.waitForEvent('popup'), link.click()]);
+  await expect(popup).toHaveURL(`/diagrams/${details.id}`);
+  await popup.close();
+  await expect(page).toHaveURL(`/diagrams/${diagram.id}`);
+
+  const notes = await request.post('/api/pages', { data: { title: 'Checkout notes', blocks: [
+    { id: randomUUID(), type: 'diagram', diagramId: diagram.id },
+  ] } });
+  expect(notes.status()).toBe(201);
+  const preview = await page.context().newPage();
+  await preview.goto(`/workspace/${(await notes.json()).id}`);
+  await expect(preview.locator('.diagram-preview .component-flow-decision')).toContainText('Order valid?');
+  await expect(preview.locator('.diagram-preview .component-flow-subprocess')).toContainText('Authorize payment');
+  await expect(preview.getByRole('link', { name: /Open linked diagram/ })).toHaveCount(0);
+  await preview.close();
+
+  const png = await getDownload(page, 'White');
+  expect(png.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Draw.io (.drawio)' }).click()]);
+  const xml = await readFile(await download.path(), 'utf8');
+  expect(xml).toMatch(/vertex="1" value="Order valid\?"[^>]+shape=rhombus;/);
+  expect(xml).toMatch(/vertex="1" value="Authorize payment"[^>]+shape=process;/);
+  expect(xml).toMatch(/edge="1"[^>]+value="Retry"/);
+
+  const renamed = await request.put(`/api/diagrams/${details.id}`, { data: { ...details, title: 'Authorize card payment' } });
+  expect(renamed.ok()).toBeTruthy();
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(link).toHaveAccessibleName(/Authorize card payment/);
+  await page.getByRole('button', { name: 'Diagrams', exact: true }).click();
+  const [duplicated] = await Promise.all([
+    page.waitForResponse(response => response.request().method() === 'POST' && response.url().endsWith('/api/diagrams')),
+    page.getByRole('button', { name: 'Duplicate diagram' }).click(),
+  ]);
+  const copy = await duplicated.json();
+  await expect(page).toHaveURL(`/diagrams/${copy.id}`);
+  expect(copy.nodes.find(item => item.id === 'pay').linkedDiagramId).toBe(details.id);
+  expect((await request.delete(`/api/diagrams/${details.id}`, { data: { revision: (await renamed.json()).revision } })).ok()).toBeTruthy();
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(canvas.getByRole('img', { name: 'Linked diagram unavailable' })).toBeVisible();
+  await subprocess.click();
+  await expect(picker).toHaveValue(details.id);
+  await picker.selectOption(replacement.id);
+  await expect(link).toHaveAttribute('href', `/diagrams/${replacement.id}`);
+  await page.getByRole('button', { name: 'Clear link' }).click();
+  await expect(picker).toHaveValue('');
+  await expect(link).toHaveCount(0);
+});
+
 test('downloads an editable draw.io file with nested shapes and embedded AWS icons', async ({ page, request }, testInfo) => {
   await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
   const title = 'Systems: AWS & <Partners>';

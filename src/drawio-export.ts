@@ -17,6 +17,11 @@ const nativeShapes: Partial<Record<Component['kind'], string>> = {
   trapezium: 'shape=trapezoid;perimeter=trapezoidPerimeter;fixedSize=0;size=0.2;',
   database: 'shape=cylinder3;boundedLbl=1;',
   note: 'shape=note;',
+  'flow-start': 'shape=rectangle;rounded=1;absoluteArcSize=0;arcSize=50;',
+  'flow-end': 'shape=rectangle;rounded=1;absoluteArcSize=0;arcSize=50;',
+  'flow-step': 'shape=rectangle;rounded=0;',
+  'flow-decision': 'shape=rhombus;perimeter=rhombusPerimeter;boundedLbl=1;',
+  'flow-subprocess': 'shape=process;rounded=0;',
 };
 const anchor: Record<Side, [number, number]> = {
   top: [0.5, 0], right: [1, 0.5], bottom: [0.5, 1], left: [0, 0.5],

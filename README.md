@@ -36,6 +36,14 @@ The first build needs internet access to download dependencies, AWS icons, and E
 - Click blank canvas to set its background, default text color, or text style. Select an element to edit its own colors or AWS icon tint where available.
 - In **Export**, choose a PNG background (diagram color, white, or transparent) or **Draw.io (.drawio)**. Draw.io exports embed AWS icons for offline use.
 
+#### Code Flow
+
+![Order checkout flow in System Notebook with a decision, an early return, a linked payment subprocess, and a retry path](docs/images/code-flow-editor.png)
+
+- In **Basic → Code Flow**, use **Start**, **Step**, **Decision**, **Subprocess**, and **End** to show what code does. Label the arrows to show when each branch runs or where a retry returns.
+- Select a Code Flow shape and choose **Add next step** beside its bottom handle to place and connect the next shape in one action.
+- Select a **Subprocess** and choose a saved diagram under **Linked diagram**. Open it from the subprocess in a new tab.
+
 ### Workspace
 
 ![System Notebook Workspace design review with an embedded architecture diagram and a dated task](docs/images/workspace.png)
