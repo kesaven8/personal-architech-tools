@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Architech
 
 A local dashboard for architecture tools. Open Diagrams to draw and export system architecture, or use Workspace to write notes with headings, tables, code snippets, and live diagram previews. Add web shortcuts to the dashboard for other tools you use.
@@ -67,3 +68,7 @@ Use Node.js 24 and pnpm 11.25.0. Run `pnpm install`, `pnpm assets`, `pnpm test`,
 Run `pnpm test:browser` after the build to exercise dashboard navigation, workspace editing, the diagram editor, and PNG and draw.io downloads in installed copies of Chrome and Edge.
 
 AWS icons come from the [AWS Architecture Center](https://aws.amazon.com/architecture/icons/). The app uses [Excalifont](https://github.com/excalidraw/excalidraw/tree/v0.18.0/packages/excalidraw/fonts/Excalifont) and [Inter](https://rsms.me/inter/) under the SIL Open Font License.
+=======
+# personal-architech-tools
+This is a set of tools i opensource to help manage my development works
+>>>>>>> 37d2ef9a170e3dbbbe345cb5688ab3bb61082c98
