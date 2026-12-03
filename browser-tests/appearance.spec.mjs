@@ -83,6 +83,8 @@ test('themes narrow headers, menus, dialogs, and the live code editor', async ({
   await page.setViewportSize({ width: 320, height: 760 });
   await page.emulateMedia({ colorScheme: 'light' });
   await page.goto('/');
+  await expect(page).toHaveTitle('System Workbench');
+  await expect(page.getByRole('heading', { name: 'System Workbench', exact: true })).toBeVisible();
   await page.keyboard.press('Tab');
   await expect(appearance(page)).toBeFocused();
   await expect(appearance(page)).toHaveCSS('outline-style', 'solid');

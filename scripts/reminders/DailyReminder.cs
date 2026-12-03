@@ -19,7 +19,7 @@ internal static class DailyReminder
         var dueToday = 0;
         var overdue = 0;
         if (!Directory.Exists(dataPath))
-            throw new DirectoryNotFoundException($"The System Notebook data folder is unavailable: {dataPath}");
+            throw new DirectoryNotFoundException($"The System Workbench data folder is unavailable: {dataPath}");
 
         try
         {
@@ -28,7 +28,7 @@ internal static class DailyReminder
                 if (!Guid.TryParseExact(Path.GetFileNameWithoutExtension(file), "D", out _)) continue;
                 try
                 {
-                    // System Notebook saves by renaming a temporary file over the original.
+                    // System Workbench saves by renaming a temporary file over the original.
                     using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
                     using var page = JsonDocument.Parse(stream);
                     if (page.RootElement.GetProperty("version").GetInt32() != 1) throw new JsonException("Unrecognized page version.");

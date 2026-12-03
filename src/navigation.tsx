@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, type MouseEvent, type ReactNode } from 'react';
 import { Home, Layers3, X } from 'lucide-react';
 
-export const appName = 'System Notebook';
+export const appName = 'System Workbench';
 
 export type LinkHandler = (event: MouseEvent<HTMLAnchorElement>) => void;
 

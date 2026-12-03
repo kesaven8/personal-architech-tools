@@ -2,8 +2,8 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <AssemblyName>Architech.Reminders</AssemblyName>
-    <AssemblyTitle>System Notebook Reminders</AssemblyTitle>
-    <Product>System Notebook Reminders</Product>
+    <AssemblyTitle>System Workbench Reminders</AssemblyTitle>
+    <Product>System Workbench Reminders</Product>
     <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>

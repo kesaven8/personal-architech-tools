@@ -26,7 +26,7 @@ export async function createApp({ directory, staticRoot, logger = false, bookmar
     if (['POST', 'PUT', 'DELETE'].includes(request.method) &&
         (request.headers['sec-fetch-site'] === 'cross-site' ||
           (origin && origin !== `http://${request.headers.host}`))) {
-      return reply.code(403).send({ message: 'Open System Notebook directly to make changes.' });
+      return reply.code(403).send({ message: 'Open System Workbench directly to make changes.' });
     }
     if (request.url.startsWith('/api/')) reply.header('Cache-Control', 'no-store');
   });

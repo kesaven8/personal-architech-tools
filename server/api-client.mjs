@@ -133,7 +133,7 @@ export async function apiClientRoutes(app, { directory, timeout = 30000 }) {
     // A cross-origin form cannot set this header. The app also checks Host and Origin.
     if (request.headers['x-system-notebook-api-client'] !== '1' ||
         request.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json') {
-      return reply.code(403).send({ message: 'Open the API Client in System Notebook to send requests.' });
+      return reply.code(403).send({ message: 'Open the API Client in System Workbench to send requests.' });
     }
     const draft = apiRequest.safeParse(request.body);
     if (!draft.success) return reply.code(400).send({ message: 'Check the request fields and size limits.' });

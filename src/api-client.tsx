@@ -227,7 +227,7 @@ export function ApiClient() {
       if (file.size > apiLimit) throw new Error('The collection file exceeds 5 MiB.');
       let data: unknown;
       try { data = JSON.parse(await file.text()); }
-      catch { throw new Error('Choose a valid System Notebook collection JSON file.'); }
+      catch { throw new Error('Choose a valid System Workbench collection JSON file.'); }
       const collection = await request<Collection>(`${collectionsUrl}/import`, 'POST', data);
       replaceCollection(collection);
       expand(collection.id);

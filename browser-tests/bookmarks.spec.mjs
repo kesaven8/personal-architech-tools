@@ -1,13 +1,13 @@
 import { expect, test } from '@playwright/test';
 
-test('opens from System Notebook and manages bookmarks using its appearance and dialogs', async ({ page }, testInfo) => {
+test('opens from System Workbench and manages bookmarks using its appearance and dialogs', async ({ page }, testInfo) => {
   const folderName = `References ${testInfo.project.name}`;
   const bookmarkTitle = `Example ${testInfo.project.name}`;
   await page.goto('/');
   await page.getByRole('combobox', { name: 'Appearance' }).selectOption('dark');
   await page.getByRole('link', { name: /Bookmarks/ }).click();
   await expect(page).toHaveURL(/\/bookmarks$/);
-  await expect(page.getByRole('banner')).toContainText('System Notebook Bookmarks');
+  await expect(page.getByRole('banner')).toContainText('System Workbench Bookmarks');
   await expect(page.getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await expect(page.getByRole('banner')).toHaveCSS('background-color', 'rgb(24, 38, 45)');

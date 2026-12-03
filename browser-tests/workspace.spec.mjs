@@ -446,7 +446,7 @@ test('starts writing immediately and detects the language of a slash-inserted co
 test('launches tools and manages web shortcuts at a narrow viewport', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Architecture tools' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'System Workbench' })).toBeVisible();
   await page.getByRole('link', { name: /^Diagrams/ }).focus();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/diagrams/);
@@ -564,7 +564,7 @@ test('persists page blocks and renders the latest saved diagram inline', async (
   await page.getByRole('textbox', { name: 'Page title' }).fill(`${title} updated`);
   await page.getByRole('button', { name: 'Save title' }).click();
   await page.getByRole('link', { name: 'Home' }).click();
-  await expect(page.getByRole('heading', { name: 'Architecture tools' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'System Workbench' })).toBeVisible();
   await page.goto(pageUrl);
   await expect(page.getByRole('heading', { name: `${title} updated` })).toBeVisible();
   await page.getByRole('button', { name: 'Delete page' }).click();

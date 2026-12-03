@@ -1,5 +1,5 @@
 {
-  "name": "system-notebook",
+  "name": "system-workbench",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@11.25.0",

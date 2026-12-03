@@ -73,7 +73,7 @@ export async function sendRequest(draft: ApiDraft, signal: AbortSignal, environm
   });
   if (!response.ok) {
     const payload = await response.json().catch(() => null);
-    throw new ApiError(payload?.message ?? 'System Notebook could not send the request.', response.status);
+    throw new ApiError(payload?.message ?? 'System Workbench could not send the request.', response.status);
   }
   return response.json();
 }

@@ -10,7 +10,7 @@ try
 {
     if (args is ["--test"])
     {
-        await Notify("System Notebook reminder test", "Windows reminders are working.", "test", DateTimeOffset.UtcNow.AddHours(1));
+        await Notify("System Workbench reminder test", "Windows reminders are working.", "test", DateTimeOffset.UtcNow.AddHours(1));
         return 0;
     }
 

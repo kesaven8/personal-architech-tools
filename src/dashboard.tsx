@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { ArrowRight, Bookmark, CalendarDays, ExternalLink, FileCode2, Globe, Network, NotebookPen, Pencil, Plus, Radio, Trash2 } from 'lucide-react';
 import { AppearanceSelect } from './appearance';
 import { ApiError, request } from './model';
-import { Brand, Dialog } from './navigation';
+import { appName, Brand, Dialog } from './navigation';
 import { todayUrl, type Shortcut, type Shortcuts } from './workspace-model';
 
 const tools = [
@@ -77,7 +77,7 @@ export function Dashboard() {
   return <div className="system-notebook-shell">
     <header className="topbar"><Brand /><AppearanceSelect /></header>
     <main className="dashboard">
-      <h1>Architecture tools</h1>
+      <h1>{appName}</h1>
       <div className="tool-grid">
         {tools.map(({ name, href, Icon, description }) => <a key={name} className="tool-card" href={href}>
           <span className="tool-icon"><Icon size={23} strokeWidth={1.7} /></span>
