@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ArrowRight, CalendarDays, ExternalLink, Globe, Network, NotebookPen, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ArrowRight, Bookmark, CalendarDays, ExternalLink, FileCode2, Globe, Network, NotebookPen, Pencil, Plus, Radio, Trash2 } from 'lucide-react';
 import { AppearanceSelect } from './appearance';
 import { ApiError, request } from './model';
 import { Brand, Dialog } from './navigation';
@@ -9,6 +9,9 @@ const tools = [
   { name: 'Diagrams', href: '/diagrams', Icon: Network, description: 'Draw system architecture and export it as a PNG.' },
   { name: 'Workspace', href: '/workspace', Icon: NotebookPen, description: 'Keep architecture notes, code, and diagrams in one page.' },
   { name: 'Today', href: todayUrl, Icon: CalendarDays, description: 'See unfinished tasks due today or overdue.' },
+  { name: 'Bookmarks', href: '/bookmarks', Icon: Bookmark, description: 'Organize links in colored folders and preview saved pages.' },
+  { name: 'API Client', href: '/api-client', Icon: Radio, description: 'Send REST requests, inspect responses, and save collections.' },
+  { name: 'Text Editor', href: '/text-editor', Icon: FileCode2, description: 'Format code, clean up JSON, escape strings, and compare text.' },
 ];
 
 type ShortcutDialog = { action: 'add' } | { action: 'edit' | 'remove'; item: Shortcut };

@@ -7,8 +7,10 @@ import { z } from 'zod';
 import { blankDiagram, contentSchema, diagramId, documentSchema, revisionSchema } from '../shared/diagram.mjs';
 import { createWriteQueue, readDocument, writeDocument } from './storage.mjs';
 import { workspaceRoutes } from './workspace.mjs';
+import { bookmarkRoutes } from './bookmarks.mjs';
+import { apiClientRoutes } from './api-client.mjs';
 
-export async function createApp({ directory, staticRoot, logger = false }) {
+export async function createApp({ directory, staticRoot, logger = false, bookmarkOptions, apiClientOptions }) {
   await mkdir(directory, { recursive: true });
   const app = Fastify({ logger, bodyLimit: 5 * 1024 * 1024 });
   const serialized = createWriteQueue();
@@ -107,9 +109,11 @@ export async function createApp({ directory, staticRoot, logger = false }) {
   });
 
   await app.register(workspaceRoutes, { directory: join(directory, 'workspace'), loadDiagram: load });
+  await app.register(bookmarkRoutes, { file: join(directory, 'bookmarks.sqlite'), ...bookmarkOptions });
+  await app.register(apiClientRoutes, { directory: join(directory, 'api-client'), ...apiClientOptions });
   if (staticRoot) {
     await app.register(staticFiles, { root: staticRoot });
-    for (const path of ['/diagrams', '/diagrams/:id', '/workspace', '/workspace/:id']) {
+    for (const path of ['/diagrams', '/diagrams/:id', '/workspace', '/workspace/:id', '/bookmarks', '/api-client', '/text-editor']) {
       app.get(path, async (request, reply) => reply.sendFile('index.html'));
     }
   }

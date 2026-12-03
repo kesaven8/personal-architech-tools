@@ -6,8 +6,13 @@ services:
     environment:
       HOST: 0.0.0.0
       DIAGRAM_DIR: /data
+      BOOKMARK_LIBRARY_DB: /bookmark-data/library.sqlite
     volumes:
       - type: bind
         source: ${DIAGRAMS_PATH:-./diagrams}
         target: /data
+      - bookmark_library_data:/bookmark-data
     restart: unless-stopped
+
+volumes:
+  bookmark_library_data:

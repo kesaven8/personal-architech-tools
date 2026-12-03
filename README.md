@@ -25,7 +25,8 @@ The first build needs internet access to download dependencies, AWS icons, and E
 - **Diagrams** — Map systems with vendor-neutral shapes and AWS service icons. Group components inside boundaries, label connections, and export the full diagram as a 2× PNG or an editable Draw.io file.
 - **Workspace** — Write architecture decision records, design reviews, and runbooks from editable templates. Organize pages in folders, search saved notes, and add tables, highlighted code, Mermaid diagrams, or previews of saved System Notebook diagrams.
 - **Today** — See unfinished tasks due today or overdue, then jump straight to the task in its original note. Windows users can enable a daily reminder.
-- **Dashboard** — Open Diagrams, Workspace, and Today, and save shortcuts to the web tools you use alongside them.
+- **Bookmarks** — Save web links in color-coded folders, search by title or address, and preview saved pages.
+- **Dashboard** — Open Diagrams, Workspace, Today, or Bookmarks, and save shortcuts to the web tools you use alongside them.
 
 ### Diagram editor
 
@@ -69,6 +70,19 @@ The reminder checks saved notes at **8:00 a.m. Mauritius time** each day, includ
 
 The setup uses the Docker Compose data folder. For a local server outside Docker, pass `-DataPath` with your data folder. Rerun **Install** to update an existing reminder helper or after moving the data folder. Use `.\scripts\reminders.ps1 Remove` to remove the schedule. The helper keeps its original install folder so reminder history carries over. For delivery errors, check `%LOCALAPPDATA%\Architech\Reminders\reminders.log`.
 
+### Bookmarks
+
+- Open **Bookmarks** from the dashboard. Use **New folder** to choose a folder name and color, then use **Add bookmark** to save a link. Rename, recolor, and move items with the edit controls. Deleting a folder moves its bookmarks to **Unfiled**.
+- Select **Preview** for the saved address and folder. **Load page summary** sends the address and any query parameters to Microlink, with the fragment removed. Bookmark management works offline.
+
+### API Client
+
+- From the dashboard, open **API Client**. Choose an HTTP method, enter a full URL, and configure **Params**, **Headers**, **Authorization**, or **Body**. You can format JSON and XML before sending.
+- Use **Manage environments** to define values such as `baseUrl` and `token`, then pick an **Environment** for your request. Enter `{{baseUrl}}/v1/orders` in the URL or `Bearer {{token}}` in the `Authorization` header. The browser saves ordinary values and the selected environment. Values marked **Private** are cleared when the API Client reloads or closes.
+- Inspect the status, duration, response size, body, and headers. Switch between **Pretty** and **Raw**, copy text, or download the response. Redirects appear as responses so you can inspect the destination. Requests time out after 30 seconds, and response previews are capped at 5 MiB.
+- Requests run from System Notebook's server. With Docker Desktop, use a URL such as `http://host.docker.internal:3000/health` for an API running on your computer. When System Notebook runs directly on your computer, use the API's normal address, such as `http://localhost:3000/health`.
+- Create a collection to save requests. Collection files live in the `api-client/` subfolder of your data folder. Use the import and export controls to move System Notebook collection JSON between installs. Auth credentials, attached files, and values marked **Private** stay in the open page session. Literal URL and body text is saved as entered.
+
 ## Data and backups
 
 Diagrams are stored as editable JSON in `./diagrams`. Workspace pages and dashboard shortcuts live in its `workspace/` subfolder. Git ignores `./diagrams` and `.env` by default. Keep a custom data folder outside the Git checkout to keep it out of repository changes. Exports go to your browser’s download location.
@@ -80,6 +94,8 @@ DIAGRAMS_PATH="C:/Architecture/Diagrams"
 ```
 
 To back up or move your work, wait for **Saved**, stop System Notebook, and copy the entire data folder so that pages and linked diagrams stay together. When moving the folder, update `DIAGRAMS_PATH` before restarting. If you downgrade, use a build that supports the block types in your notes. Older builds that predate Mermaid blocks cannot open pages containing them.
+
+Docker Compose stores the bookmark database in its persistent `bookmark_library_data` volume. To include it in a backup, stop the service and run `docker compose cp diagrams:/bookmark-data/library.sqlite ./library.sqlite` before starting System Notebook again. When running directly, the default database is `bookmarks.sqlite` inside the configured data directory. System Notebook also reuses an existing standalone Bookmark Library database in your local app data directory. Set `BOOKMARK_LIBRARY_DB` to choose an explicit path.
 
 If another tab saved a newer revision, use **Duplicate diagram** or **Keep edits as a new page** to preserve your current edits. If saving fails, use **Retry** while the edits are still open.
 
