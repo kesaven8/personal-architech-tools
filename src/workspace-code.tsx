@@ -17,7 +17,7 @@ const languageNames: Record<string, string> = {
   tsql: 'MS SQL', mariadb: 'MariaDB SQL',
 };
 const maxLength = 200000;
-const codeColors = HighlightStyle.define([
+export const codeColors = HighlightStyle.define([
   { tag: [tags.keyword, tags.operator], color: 'var(--syntax-keyword, #754293)' },
   { tag: [tags.string, tags.regexp, tags.escape], color: 'var(--syntax-string, #2f6a39)' },
   { tag: [tags.number, tags.bool, tags.null, tags.literal], color: 'var(--syntax-number, #945020)' },

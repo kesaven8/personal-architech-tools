@@ -69,3 +69,17 @@ export async function formatCode(text: string, language: string) {
   }
   return text;
 }
+
+export async function formatApiBody(text: string, language: 'json' | 'xml') {
+  if (language === 'json') {
+    JSON.parse(text);
+    return formatCode(text, 'json');
+  }
+  const document = new DOMParser().parseFromString(text, 'application/xml');
+  if (document.getElementsByTagNameNS('http://www.w3.org/1999/xhtml', 'parsererror').length ||
+      document.getElementsByTagNameNS('http://www.mozilla.org/newlayout/xml/parsererror.xml', 'parsererror').length) {
+    throw new Error('Invalid XML.');
+  }
+  const [prettier, xml] = await Promise.all([import('prettier/standalone'), import('@prettier/plugin-xml')]);
+  return prettier.format(text, { parser: 'xml', plugins: [xml.default], xmlWhitespaceSensitivity: 'strict' });
+}
