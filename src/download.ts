@@ -8,7 +8,11 @@ export function blobDataUrl(blob: Blob) {
 }
 
 export function downloadDiagram(blob: Blob, title: string, extension: 'png' | 'drawio') {
-  const name = title.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '-').replace(/[. ]+$/, '') || 'diagram';
+  downloadBlob(blob, title, extension, 'diagram');
+}
+
+export function downloadBlob(blob: Blob, title: string, extension: string, fallback = 'download') {
+  const name = title.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '-').replace(/[. ]+$/, '') || fallback;
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.download = `${name}.${extension}`;
