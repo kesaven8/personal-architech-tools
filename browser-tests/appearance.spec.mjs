@@ -93,6 +93,7 @@ test('themes narrow headers, menus, dialogs, and the live code editor', async ({
   await expect(page.locator('.topbar')).toHaveCSS('background-color', 'rgb(24, 38, 45)');
 
   await page.goto(`/diagrams/${diagramId}`);
+  await expect(page.getByRole('banner')).toContainText('System Workbench Diagrams');
   await expect(page.getByRole('button', { name: 'Appearance diagram' })).toBeVisible();
   await expect(appearance(page)).toBeInViewport({ ratio: 1 });
   await page.getByRole('button', { name: 'Diagrams', exact: true }).press('Enter');
@@ -103,6 +104,7 @@ test('themes narrow headers, menus, dialogs, and the live code editor', async ({
   await page.keyboard.press('Escape');
 
   await page.goto(`/workspace/${id}`);
+  await expect(page.getByRole('banner')).toContainText('System Workbench Workspace');
   await expect(appearance(page)).toBeInViewport({ ratio: 1 });
   expect(await page.locator('html').evaluate(element => element.scrollWidth)).toBe(320);
   await expect(page.locator('.code-surface')).toHaveCSS('background-color', 'rgb(17, 27, 32)');
